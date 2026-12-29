@@ -39,7 +39,7 @@ using std::max; using std::min;
 #include "paker-wersja.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.1.1"
+#define VER L"0.1.2"
 
 // ---------- jezyki ----------
 enum { L_PL, L_EN, NLANG = 14 };
@@ -186,9 +186,9 @@ static Bitmap* bmpFrom(HBITMAP b) { // HBITMAP 32 bity -> bitmapa z przezroczyst
     if (r->LockBits(&rc, ImageLockModeWrite, PixelFormat32bppPARGB, &d) == Ok) { for (int y = 0; y < h; y++) memcpy((BYTE*)d.Scan0 + y * d.Stride, &v[y * w], w * 4); r->UnlockBits(&d); }
     return r;
 }
-static int monoKind(Bitmap* b) { // 1 cala jasna, -1 cala ciemna, 0 kolorowa: takie ikony gina na tle w tym samym kolorze
-    int n = 0, light = 0, dark = 0; for (UINT y = 0; b && y < b->GetHeight(); y++) for (UINT x = 0; x < b->GetWidth(); x++) { Color c; b->GetPixel(x, y, &c); if (c.GetA() < 100) continue; int hi = max((int)c.GetR(), max((int)c.GetG(), (int)c.GetB())), lo = min((int)c.GetR(), min((int)c.GetG(), (int)c.GetB())); n++; if (lo > 190 && hi - lo < 24) light++; if (hi < 75 && hi - lo < 24) dark++; }
-    return n < 8 ? 0 : light >= n * .93 ? 1 : dark >= n * .93 ? -1 : 0;
+static int monoKind(Bitmap* b, double need = .93) { // 1 cala jasna, -1 cala ciemna, 0 kolorowa: takie ikony gina na tle w tym samym kolorze
+    int n = 0, light = 0, dark = 0; for (UINT y = 0; b && y < b->GetHeight(); y++) for (UINT x = 0; x < b->GetWidth(); x++) { Color c; b->GetPixel(x, y, &c); if (c.GetA() < 100) continue; int hi = max((int)c.GetR(), max((int)c.GetG(), (int)c.GetB())), lo = min((int)c.GetR(), min((int)c.GetG(), (int)c.GetB())); n++; if (lo > 190 && hi - lo < 24) light++; if (hi < (need < .9 ? 110 : 75) && hi - lo < 24) dark++; }
+    return n < 8 ? 0 : light >= n * max(need, .9) ? 1 : dark >= n * need ? -1 : 0;
 }
 static Bitmap* bmpFromIcon(HICON ic, int s) {
     if (!ic) return 0;
@@ -198,9 +198,34 @@ static Bitmap* bmpFromIcon(HICON ic, int s) {
     if (!al) for (int i = 0; i < s * s; i++) if (p[i]) p[i] |= 0xFF000000; // stare ikony bez przezroczystosci
     Bitmap* r = bmpFrom(b); DeleteObject(b); return r;
 }
+static int iconPixels(HICON ic) { ICONINFO i; if (!ic || !GetIconInfo(ic, &i)) return 32; BITMAP m = {}; int r = 32; if (i.hbmColor && GetObjectW(i.hbmColor, sizeof m, &m)) r = m.bmWidth; else if (i.hbmMask && GetObjectW(i.hbmMask, sizeof m, &m)) r = m.bmWidth; if (i.hbmColor) DeleteObject(i.hbmColor); if (i.hbmMask) DeleteObject(i.hbmMask); return max(8, min(256, r)); }
+static Bitmap* resample(Bitmap* b, int s, bool own = true) { // jedno dobre przeskalowanie do dokladnego rozmiaru na ekranie
+    if (!b || ((int)b->GetWidth() == s && (int)b->GetHeight() == s)) return b;
+    Bitmap* r = new Bitmap(s, s, PixelFormat32bppPARGB); Graphics g(r); g.SetInterpolationMode(InterpolationModeHighQualityBicubic); g.SetPixelOffsetMode(PixelOffsetModeHalf); ImageAttributes at; at.SetWrapMode(WrapModeTileFlipXY); double z = (double)s / max(b->GetWidth(), b->GetHeight()), w = b->GetWidth() * z, h = b->GetHeight() * z;
+    g.DrawImage(b, RectF((REAL)((s - w) / 2), (REAL)((s - h) / 2), (REAL)w, (REAL)h), 0, 0, (REAL)b->GetWidth(), (REAL)b->GetHeight(), UnitPixel, &at); if (own) delete b;
+    return r;
+}
+struct IconFind { int idx, n; const wchar_t* name; ws text; bool ok; };
+static BOOL CALLBACK onGroup(HMODULE, LPCWSTR, LPWSTR n, LONG_PTR l) { auto* f = (IconFind*)l; if (f->idx < 0 ? IS_INTRESOURCE(n) && (int)(ULONG_PTR)n == -f->idx : f->n++ == f->idx) { if (IS_INTRESOURCE(n)) f->name = n; else { f->text = n; f->name = f->text.c_str(); } f->ok = true; return FALSE; } return TRUE; }
+static std::vector<int> iconSizes(const wchar_t* file, int idx) { // jakie rozmiary ma ikona w pliku; bez tego Windows brzydko naciaga najblizszy
+    std::vector<int> r; auto take = [&](const BYTE* d, size_t len, size_t step) { if (len < 6) return; size_t n = d[4] | d[5] << 8; for (size_t i = 0; i < n && 6 + (i + 1) * step <= len; i++) { int w = d[6 + i * step]; r.push_back(w ? w : 256); } };
+    if (lower(PathFindExtensionW(file)) == L".ico") { std::string d; if (readFile(file, d, 8000000)) take((const BYTE*)d.data(), d.size(), 16); return r; }
+    HMODULE m = LoadLibraryExW(file, 0, LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE); if (!m) return r;
+    IconFind f = { idx, 0, 0, L"", false }; EnumResourceNamesW(m, RT_GROUP_ICON, onGroup, (LONG_PTR)&f);
+    if (f.ok) if (HRSRC q = FindResourceW(m, f.name, RT_GROUP_ICON)) if (HGLOBAL g = LoadResource(m, q)) take((const BYTE*)LockResource(g), SizeofResource(m, q), 14);
+    FreeLibrary(m); return r;
+}
 static Bitmap* extractIcon(const ws& file, int idx, int s) {
-    wchar_t f[MAX_PATH]; if (!ExpandEnvironmentStringsW(file.c_str(), f, MAX_PATH)) return 0; HICON ic = 0; UINT id, n = PrivateExtractIconsW(f, idx, s, s, &ic, &id, 1, 0); if (!n || n == 0xFFFFFFFF || !ic) return 0;
-    Bitmap* b = bmpFromIcon(ic, s); DestroyIcon(ic); return b;
+    wchar_t f[MAX_PATH]; if (!ExpandEnvironmentStringsW(file.c_str(), f, MAX_PATH)) return 0;
+    int z = 0; for (int v : iconSizes(f, idx)) { if (v == s) { z = s; break; } z = max(z, v); } if (!z) z = s;
+    HICON ic = 0; UINT id, n = PrivateExtractIconsW(f, idx, z, z, &ic, &id, 1, 0); if (!n || n == 0xFFFFFFFF || !ic) return 0;
+    Bitmap* b = bmpFromIcon(ic, z); DestroyIcon(ic); return resample(b, s);
+}
+static Bitmap* trimmed(Bitmap* b, bool& tiny) { // obcina puste brzegi, zeby wszystkie ikony mialy podobna wielkosc
+    int w = b->GetWidth(), h = b->GetHeight(), x0 = w, y0 = h, x1 = -1, y1 = -1; BitmapData d; Rect rc(0, 0, w, h); if (b->LockBits(&rc, ImageLockModeRead, PixelFormat32bppPARGB, &d) != Ok) return b;
+    for (int y = 0; y < h; y++) { auto* p = (const DWORD*)((BYTE*)d.Scan0 + y * d.Stride); for (int x = 0; x < w; x++) if (p[x] >> 24 > 12) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); } } b->UnlockBits(&d);
+    if (x1 < 0) return b; int c = max(x1 - x0, y1 - y0) + 1; tiny = c < w * .6; if (c > w * .94 || tiny) return b;
+    int cx = max(0, min(w - c, (x0 + x1 + 1 - c) / 2)), cy = max(0, min(h - c, (y0 + y1 + 1 - c) / 2)); Bitmap* r = b->Clone(cx, cy, c, c, PixelFormat32bppPARGB); if (!r || r->GetLastStatus() != Ok) { delete r; return b; } delete b; return r;
 }
 struct Link { ws target, args, aumid, icon; int idx = 0; };
 static const PROPERTYKEY PK_AUMID = { { 0x9F4C2855, 0x9F79, 0x4B39, { 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3 } }, 5 };
@@ -218,11 +243,13 @@ static Bitmap* loadIcon(const ws& path, int s) {
     ws ext = lower(PathFindExtensionW(path.c_str())); Bitmap* r = 0;
     if (ext == L".lnk") { Link l; if (readLink(path, l)) { if (!l.icon.empty()) r = extractIcon(l.icon, l.idx, s); if (!r && lower(PathFindExtensionW(l.target.c_str())) == L".exe") r = extractIcon(l.target, 0, s); } if (r) return r; }
     if (ext == L".exe" && path.find(L"shell:") != 0) if ((r = extractIcon(path, 0, s))) return r;
-    IShellItemImageFactory* f = 0; HBITMAP b = 0;
-    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), 0, IID_PPV_ARGS(&f)))) { if (SUCCEEDED(f->GetImage(SIZE{ s, s }, SIIGBF_ICONONLY, &b))) { r = bmpFrom(b); DeleteObject(b); } f->Release(); }
-    if (r) return r;
-    SHFILEINFOW fi = {}; if (SHGetFileInfoW(path.c_str(), 0, &fi, sizeof fi, SHGFI_ICON | SHGFI_LARGEICON) && fi.hIcon) { r = bmpFromIcon(fi.hIcon, s); DestroyIcon(fi.hIcon); }
-    return r;
+    IShellItemImageFactory* f = 0; HBITMAP b = 0; bool tiny = false;
+    if (SUCCEEDED(SHCreateItemFromParsingName(path.c_str(), 0, IID_PPV_ARGS(&f)))) {
+        for (int z : { 256, s }) { if (SUCCEEDED(f->GetImage(SIZE{ z, z }, SIIGBF_ICONONLY, &b))) { r = bmpFrom(b); DeleteObject(b); b = 0; } if (r) { tiny = false; r = trimmed(r, tiny); } if (r && !(tiny && z == 256)) break; delete r; r = 0; } // sama mala ikona na duzym plotnie: prosimy o docelowy rozmiar
+        f->Release(); }
+    if (r) return resample(r, s);
+    SHFILEINFOW fi = {}; if (SHGetFileInfoW(path.c_str(), 0, &fi, sizeof fi, SHGFI_ICON | SHGFI_LARGEICON) && fi.hIcon) { r = bmpFromIcon(fi.hIcon, iconPixels(fi.hIcon)); DestroyIcon(fi.hIcon); }
+    return resample(r, s);
 }
 struct IconReq { ws key, path; int size; }; struct IconRes { ws key; Bitmap* bmp; };
 static std::map<ws, Bitmap*> g_icons; static std::set<ws> g_asked; static std::deque<IconReq> g_iq; static std::mutex g_im; static std::condition_variable g_icv;
@@ -275,10 +302,14 @@ struct G { // plotno: rysuje albo tylko mierzy
     void rr(double x, double y, double w, double h, double r, Color c) { if (!c.GetA() || w <= 0 || h <= 0) return; GraphicsPath p; rpath(p, x, y, w, h, r); SolidBrush q(c); g.FillPath(&q, &p); }
     void ring(double x, double y, double w, double h, double r, Color c, double t = 1) { GraphicsPath p; rpath(p, x + t / 2, y + t / 2, w - t, h - t, r - t / 2); Pen q(c, (REAL)t); g.DrawPath(&q, &p); }
     void img(Bitmap* b, double x, double y, double s) { if (!b) return; g.DrawImage(b, RectF((REAL)x, (REAL)y, (REAL)s, (REAL)s), 0, 0, (REAL)b->GetWidth(), (REAL)b->GetHeight(), UnitPixel); }
-    void mono(Bitmap* b, double x, double y, double s, Color c) { // jednobarwna ikona w kolorze napisow
-        if (!b) return; ColorMatrix m = { { { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 1, 0 }, { c.GetR() / 255.f, c.GetG() / 255.f, c.GetB() / 255.f, 0, 1 } } }; ImageAttributes a; a.SetColorMatrix(&m); g.DrawImage(b, RectF((REAL)x, (REAL)y, (REAL)s, (REAL)s), 0, 0, (REAL)b->GetWidth(), (REAL)b->GetHeight(), UnitPixel, &a);
+    void pix(Bitmap* b, double x, double y, double s, bool native = false, ImageAttributes* at = 0) { // dokladnie na pikselach ekranu, bez rozmycia
+        if (!b) return; Matrix m; g.GetTransform(&m); REAL e[6]; m.GetElements(e); int t = max(1, (int)(s * e[0] + .5)), w = t, bw = (int)b->GetWidth(); if (native && bw <= t && bw >= t * .72) w = bw;
+        int X = (int)floor((x + s / 2) * e[0] + e[4] - w / 2. + .5), Y = (int)floor((y + s / 2) * e[3] + e[5] - w / 2. + .5); GraphicsState st = g.Save(); g.ResetTransform(); g.SetInterpolationMode(w == bw ? InterpolationModeNearestNeighbor : InterpolationModeHighQualityBicubic); g.DrawImage(b, Rect(X, Y, w, w), 0, 0, bw, (int)b->GetHeight(), UnitPixel, at); g.Restore(st);
     }
-    void icon(const char* d, double x, double y, double s, Color c, bool fill = false, double t = 1.9);
+    void mono(Bitmap* b, double x, double y, double s, Color c) { // jednobarwna ikona w kolorze napisow
+        if (!b) return; ColorMatrix m = { { { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 1, 0 }, { c.GetR() / 255.f, c.GetG() / 255.f, c.GetB() / 255.f, 0, 1 } } }; ImageAttributes a; a.SetColorMatrix(&m); pix(b, x, y, s, true, &a);
+    }
+    void icon(const char* d, double x, double y, double s, Color c, bool fill = false, double t = 2.1);
 };
 // Male rysunki zapisane jak w SVG, pole 24 x 24
 static void svgArc(GraphicsPath& p, double x1, double y1, double rx, double ry, bool large, bool sweep, double x2, double y2) {

@@ -55,15 +55,19 @@ static void ringDraw(G& q, double x, double y, double d, int v, Color c, Color b
 static const char* netIcon() { return g_net == 2 ? I_WIFI : g_net == 1 ? I_LAN : I_NONET; }
 static const char* volIcon() { return g_vol < 0 || g_mut || g_vol == 0 ? I_MUTE : g_vol < 50 ? I_VOL1 : I_VOL; }
 static void batIcon(G& q, double x, double y, Color c, int pct, bool chg) { q.ring(x, y, 22, 12, 3.5, c, 1.6); q.rr(x + 23, y + 4, 2, 4, 1, c); q.rr(x + 3, y + 3, 16 * max(6, pct) / 100., 6, 1.5, pct <= 20 && !chg ? argb(255, 214, 60, 46) : c); if (chg) { PointF z[] = { PointF((REAL)x + 13, (REAL)y - 1), PointF((REAL)x + 7, (REAL)y + 7), PointF((REAL)x + 11, (REAL)y + 7), PointF((REAL)x + 9, (REAL)y + 13), PointF((REAL)x + 15, (REAL)y + 5), PointF((REAL)x + 11, (REAL)y + 5) }; SolidBrush b(g_t.acc); q.g.FillPolygon(&b, z, 6); } }
-static void trayIcon(G& q, const TIcon& t, double x, double y, double s, Color ink, bool dark) { if (t.mono == (dark ? -1 : 1)) q.mono(t.bmp, x, y, s, ink); else q.img(t.bmp, x, y, s); }
+static void taskIcon(G& q, Bitmap* b, double x, double y, double z, bool dark) { // ciemna ikona na ciemnym pasku (i jasna na jasnym) dostaje podkladke
+    static std::map<Bitmap*, int> kind; auto i = kind.find(b); if (i == kind.end()) i = kind.emplace(b, monoKind(b, .5)).first; if (i->second != (dark ? -1 : 1)) { q.pix(b, x, y, z); return; }
+    q.rr(x, y, z, z, 8, dark ? argb(238, 255, 255, 255) : argb(230, 38, 48, 70)); q.pix(b, x + z * .12, y + z * .12, z * .76);
+}
+static void trayIcon(G& q, const TIcon& t, double x, double y, double s, Color ink, bool dark) { if (t.mono == (dark ? -1 : 1)) q.mono(t.bmp, x, y, s, ink); else q.pix(t.bmp, x, y, s, true); }
 static void barPaint(G& q, double W, double H) {
     bool isl = g_s.style == ST_ISL, air = g_s.style == ST_AIR, lite = g_s.style == ST_LITE; double gy = isl ? (g_s.top ? 8 : 4) : 0, gh = isl ? 48 : H, cy = gy + gh / 2;
     barLayout(q, W); q.rr(0, 0, W, H, 0, argb(1, 0, 0, 0)); // prawie niewidoczne tlo, zeby prawy przycisk dzialal na calym pasku
     if (isl) for (auto& g : g_grp) { q.rr(g.first, gy, g.second, gh, 17, g_t.glass); q.ring(g.first, gy, g.second, gh, 17, g_t.line); }
     else if (air) { LinearGradientBrush b(PointF(0, g_s.top ? (REAL)H : 0), PointF(0, g_s.top ? 0 : (REAL)H), argb(0, 10, 18, 44), argb(170, 10, 18, 44)); q.g.FillRectangle(&b, 0.f, 0.f, (REAL)W, (REAL)H); }
-    else { q.rr(0, 0, W, H, 0, lite ? g_t.solid : g_t.glass); q.rr(0, g_s.top ? H - 1 : 0, W, 1, 0, g_t.line); }
+    else { Color c = g_t.glass; q.rr(0, 0, W, H, 0, lite ? g_t.solid : argb(228, c.GetR(), c.GetG(), c.GetB())); q.rr(0, g_s.top ? H - 1 : 0, W, 1, 0, g_t.line); }
     Color ink = air ? argb(255, 255, 255, 255) : g_t.ink, dim = air ? argb(255, 222, 229, 242) : g_t.dim, hov = air ? argb(46, 255, 255, 255) : g_t.hov, acc = air ? argb(255, 255, 255, 255) : g_t.acc; auto text = [&](const ws& s, double x, double y, double w, double h, double px, Color c, bool b, int al) { if (air) q.text(s, x + .6, y + .9, w, h, px, argb(150, 0, 0, 0), b, al); q.text(s, x, y, w, h, px, c, b, al); };
-    HWND fg = GetForegroundWindow(); int is = (int)(28 * g_k + .5);
+    HWND fg = GetForegroundWindow(); int is = (int)(30 * g_k + .5);
     for (size_t n = 0; n < g_it.size(); n++) {
         auto& i = g_it[n]; double x = i.x, w = i.w, by = gy + (isl ? 4 : 3), bh = gh - (isl ? 8 : 6); bool hot = (int)n == g_hot, open = (i.t == B_CAP && g_panel == P_DAY) || (i.t == B_HW && g_panel == P_HW) || (i.t == B_QUICK && g_panel == P_QUICK) || (i.t == B_TRAYMORE && g_panel == P_TRAY);
         if (i.t == B_TASK && g_dragI == i.i && g_dragX >= 0) x = g_dragX - w / 2;
@@ -71,9 +75,9 @@ static void barPaint(G& q, double W, double H) {
         switch (i.t) {
         case B_START: { double s = 9.2, a = x + w / 2 - s - 1, b = cy - s - 1; for (int k = 0; k < 4; k++) q.rr(a + (k & 1) * (s + 2), b + (k >> 1) * (s + 2), s, s, 2.6, k == 3 ? ink : acc); break; }
         case B_TASK: {
-            Task& t = g_tasks[i.i]; bool act = std::find(t.w.begin(), t.w.end(), fg) != t.w.end(); Bitmap* b = t.own ? t.own : t.icon.empty() ? 0 : getIcon(t.icon, is); double z = 28, iy = cy - z / 2 - (t.w.empty() ? 0 : 1.5);
+            Task& t = g_tasks[i.i]; bool act = std::find(t.w.begin(), t.w.end(), fg) != t.w.end(); Bitmap* b = t.own ? t.own : t.icon.empty() ? 0 : getIcon(t.icon, is); double z = 30, iy = cy - z / 2 - (t.w.empty() ? 0 : 1.5);
             if (t.flash) q.rr(x, by, w, bh, isl ? 13 : 10, argb(120, g_t.acc.GetR(), g_t.acc.GetG(), g_t.acc.GetB())); else if (act && !hot) q.rr(x, by, w, bh, isl ? 13 : 10, hov);
-            if (b) q.img(b, x + (w - z) / 2, iy, z); else { q.rr(x + (w - z) / 2, iy, z, z, 8, g_t.acc); q.text(t.name.empty() ? L"?" : cap(t.name.substr(0, 1)), x, iy, w, z, 15, g_t.onAcc, true, 1); }
+            if (b) taskIcon(q, b, x + (w - z) / 2, iy, z, air || g_t.dark); else { q.rr(x + (w - z) / 2, iy, z, z, 8, g_t.acc); q.text(t.name.empty() ? L"?" : cap(t.name.substr(0, 1)), x, iy, w, z, 15, g_t.onAcc, true, 1); }
             if (!t.w.empty()) { double dw = act ? 18 : t.w.size() > 1 ? 10 : 5; q.rr(x + (w - dw) / 2, by + bh - 4, dw, 3, 1.5, act || t.flash ? acc : dim); } break; }
         case B_MORE: q.icon(I_DOTS, x + (w - 20) / 2, cy - 10, 20, ink, false, 3); break;
         case B_CAP: {
@@ -84,7 +88,7 @@ static void barPaint(G& q, double W, double H) {
         case B_PLAY: q.icon(media().play ? I_PAUSE : I_PLAY, x + 7, cy - 10, 20, ink, !media().play, 2.6); break;
         case B_NEXT: q.icon(I_NEXT, x + 8, cy - 9, 18, ink, false, 2); break;
         case B_TRAYMORE: q.icon(g_s.top ? I_DOWN : I_UP, x + 5, cy - 9, 18, ink); break;
-        case B_TRAY: { auto& t = g_tray[i.i]; trayIcon(q, t, x + (w - 18) / 2, cy - 9, 18, ink, air || g_t.dark); t.at = { (LONG)(g_mon.left + x * g_k), g_s.top ? g_mon.top : (LONG)(g_mon.bottom - H * g_k), (LONG)(g_mon.left + (x + w) * g_k), g_s.top ? (LONG)(g_mon.top + H * g_k) : g_mon.bottom }; break; }
+        case B_TRAY: { auto& t = g_tray[i.i]; trayIcon(q, t, x + (w - 20) / 2, cy - 10, 20, ink, air || g_t.dark); t.at = { (LONG)(g_mon.left + x * g_k), g_s.top ? g_mon.top : (LONG)(g_mon.bottom - H * g_k), (LONG)(g_mon.left + (x + w) * g_k), g_s.top ? (LONG)(g_mon.top + H * g_k) : g_mon.bottom }; break; }
         case B_WEA: q.icon(weaIcon(g_wea.code, g_wea.day), x + 9, cy - 10, 20, ink); text(deg(g_wea.now), x + 35, by, w - 35, bh, 14, ink, true, 0); break;
         case B_HW: ringDraw(q, x + 11, cy - 10, 20, max((int)g_cpu, (int)g_ram), acc, air ? argb(70, 255, 255, 255) : g_t.hov); if (w > 50) text(std::to_wstring(max((int)g_cpu, (int)g_ram)) + L"%", x + 39, by, w - 40, bh, 14, ink, true, 0); break;
         case B_QUICK: { q.icon(netIcon(), x + 10, cy - 10, 20, ink); q.icon(volIcon(), x + 38, cy - 10, 20, ink); if (i.i) { SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); batIcon(q, x + 66, cy - 6, ink, p.BatteryLifePercent, p.ACLineStatus == 1); } break; }
@@ -230,7 +234,7 @@ static double paintHw(UI& u) {
     u.btn(T(L"Menedżer zadań"), x, y + 2, w, 42, A_TASKMGR, 0, false); return y + 44 + 14;
 }
 static double paintTray(UI& u) {
-    auto v = trayVisible(); double x = 14, y = 14, c = 52; for (size_t i = 0; i < v.size(); i++) { double X = x + i % 4 * c, Y = y + i / 4 * c; auto& t = g_tray[v[i]]; bool hot = u.zone(X, Y, c, c, A_TRAY, v[i]); if (hot) u.q.rr(X + 2, Y + 2, c - 4, c - 4, 13, g_t.hov); u.focus(X + 3, Y + 3, c - 6, c - 6, 12); trayIcon(u.q, t, X + 14, Y + 14, 24, g_t.ink, g_t.dark); t.at = { (LONG)(g_px + X * g_pk), (LONG)(g_py + Y * g_pk), (LONG)(g_px + (X + c) * g_pk), (LONG)(g_py + (Y + c) * g_pk) }; }
+    auto v = trayVisible(); double x = 14, y = 14, c = 52; for (size_t i = 0; i < v.size(); i++) { double X = x + i % 4 * c, Y = y + i / 4 * c; auto& t = g_tray[v[i]]; bool hot = u.zone(X, Y, c, c, A_TRAY, v[i]); if (hot) u.q.rr(X + 2, Y + 2, c - 4, c - 4, 13, g_t.hov); u.focus(X + 3, Y + 3, c - 6, c - 6, 12); trayIcon(u.q, t, X + 15, Y + 15, 22, g_t.ink, g_t.dark); t.at = { (LONG)(g_px + X * g_pk), (LONG)(g_py + Y * g_pk), (LONG)(g_px + (X + c) * g_pk), (LONG)(g_py + (Y + c) * g_pk) }; }
     return y + ((max<size_t>(1, v.size()) + 3) / 4) * c + 14;
 }
 static double paintSet(UI& u) {
@@ -406,11 +410,14 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 #include "test.h"
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
-    g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false; int cmd = 0, force = 0; ws test, shots;
-    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/guard" && i + 1 < ac) return guard((DWORD)_wtoi(av[i + 1])); if (a == L"/background") bg = true; if (a == L"/settings") cmd = 1; if (a == L"/exit") cmd = 2; if (a == L"/restore") { restoreTaskbar(); return 0; } if (a == L"/day") cmd = 3; if (a == L"/quick") cmd = 4; if (a == L"/hw") cmd = 5; if (a == L"/tray") cmd = 6; if (a == L"/test") g_test = g_hostLog = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) test = av[i + 1]; if (a == L"/render" && i + 1 < ac) shots = av[i + 1]; }
+    g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false; int cmd = 0, force = 0; ws test, shots, media;
+    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/guard" && i + 1 < ac) return guard((DWORD)_wtoi(av[i + 1])); if (a == L"/background") bg = true; if (a == L"/settings") cmd = 1; if (a == L"/exit") cmd = 2; if (a == L"/restore") { restoreTaskbar(); return 0; } if (a == L"/day") cmd = 3; if (a == L"/quick") cmd = 4; if (a == L"/hw") cmd = 5; if (a == L"/tray") cmd = 6; if (a == L"/media" && i + 1 < ac) media = av[i + 1]; if (a == L"/test") g_test = g_hostLog = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) test = av[i + 1]; if (a == L"/render" && i + 1 < ac) shots = av[i + 1]; }
     GdiplusStartupInput gi; ULONG_PTR gt; GdiplusStartup(&gt, &gi, 0); CoInitializeEx(0, COINIT_APARTMENTTHREADED); g_lang = force ? force - 1 : sysLang();
     if (!test.empty()) return selftest(test);
     if (!shots.empty()) return render(shots);
+    if (!media.empty()) { // spis odtwarzaczy, ktore widzi Windows (do sprawdzania innych programow)
+        WinRt r; std::string o; auto v = r.sessions(); for (void*& s : v) { Media m = r.info(s); o += u8(m.app) + "|" + std::to_string(r.status(s)) + "|" + u8(m.title) + "|" + u8(m.artist) + "\n"; rel(s); } writeFile(media, o); return 0;
+    }
     if (cmd == 2) { HWND o = FindWindowW(L"PakerTaskbarMain", 0); if (o) { PostMessageW(o, WM_REMOTE, 2, 0); for (int i = 0; i < 80 && IsWindow(o); i++) Sleep(100); Sleep(700); } return 0; }
     HANDLE mx = CreateMutexW(0, TRUE, L"Local\\PakerTaskbar"); if (GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND o = FindWindowW(L"PakerTaskbarMain", 0)) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_REMOTE, cmd ? cmd : 1, 0); return 0; } DWORD r = WaitForSingleObject(mx, 8000); if (r != WAIT_OBJECT_0 && r != WAIT_ABANDONED) return 0; }
     loadCfg(); if (force) g_s.lang = force; g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); bool first = g_s.first; if (!g_s.autoSet) { setAutostart(true); g_s.autoSet = 1; } else if (autostart()) setAutostart(true); if (!g_s.pinned) importPins(); setTheme(); menuTheme();

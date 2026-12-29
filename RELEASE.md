@@ -1,3 +1,12 @@
+## 0.1.2 (wersja testowa)
+
+- ostrzejsze ikony programów i ikony przy zegarze, trochę większe
+- ciemne ikony na ciemnym pasku mają jasną podkładkę, więc są czytelne
+- styl „Listwa” jest mniej przezroczysty
+- pewniejsze wykrywanie muzyki, także gdy działa kilka odtwarzaczy; po pauzie z paska można wznowić
+
+Sharper and slightly larger icons, a light backing behind dark icons on a dark bar, a less transparent Strip style, more reliable music detection and resuming after a pause.
+
 ## 0.1.1 (wersja testowa)
 
 - Menu Start by Paker otwiera się znowu przy pasku, a nie u góry ekranu

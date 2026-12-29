@@ -38,14 +38,28 @@ struct WinRt { // Windows.Media.Control: co teraz gra; biblioteka wczytywana w l
         if (SUCCEEDED(mk(n.c_str(), (UINT32)n.size(), &s))) { if (SUCCEEDED(get(s, ST, &f)) && f) { if (SUCCEEDED(vcall<FnP>(f, 6, &op))) mgr = wait(op); rel(f); } del(s); }
         return mgr != 0;
     }
+    int status(void* s) { void* i = 0; int st = 0; if (SUCCEEDED(vcall<FnP>(s, 9, &i)) && i) { vcall<FnI>(i, 7, &st); rel(i); } return st; }
+    std::vector<void*> sessions() { // wszystkie odtwarzacze, ten wskazany przez Windows pierwszy
+        std::vector<void*> r; void *s = 0, *v = 0; if (!open()) return r;
+        if (SUCCEEDED(vcall<FnP>(mgr, 6, &s)) && s) r.push_back(s);
+        if (SUCCEEDED(vcall<FnP>(mgr, 7, &v)) && v) { int n = 0; vcall<FnI>(v, 7, &n); typedef HRESULT(STDMETHODCALLTYPE FnAt)(void*, UINT32, void**); for (int i = 0; i < n && i < 16; i++) { void* x = 0; if (SUCCEEDED(vcall<FnAt>(v, 6, (UINT32)i, &x)) && x) r.push_back(x); } rel(v); }
+        return r;
+    }
+    Media info(void* s) { Media m; int st = status(s); m.play = st == 4; void *op = 0, *p = 0; if (SUCCEEDED(vcall<FnP>(s, 7, &op))) p = wait(op); if (p) { m.title = str(p, 6); m.artist = str(p, 9); rel(p); } m.app = str(s, 6); m.on = !m.title.empty() && st >= 1; return m; }
     Media read(int cmd) {
-        Media m; void* s = 0; if (!open() || FAILED(vcall<FnP>(mgr, 6, &s)) || !s) return m;
-        if (cmd) { void* op = 0; if (SUCCEEDED(vcall<FnP>(s, cmd == 1 ? 20 : cmd == 2 ? 16 : 17, &op))) rel(op); Sleep(150); }
-        void* i = 0; int st = 0; if (SUCCEEDED(vcall<FnP>(s, 9, &i)) && i) { vcall<FnI>(i, 7, &st); rel(i); } m.play = st == 4;
-        void *op = 0, *p = 0; if (SUCCEEDED(vcall<FnP>(s, 7, &op))) p = wait(op);
-        if (p) { m.title = str(p, 6); m.artist = str(p, 9); rel(p); } m.app = str(s, 6); rel(s); m.on = !m.title.empty() && st >= 1; return m;
+        Media m; auto v = sessions(); if (v.empty()) return m;
+        size_t k = 0; for (size_t i = 0; i < v.size(); i++) if (status(v[i]) == 4) { k = i; break; } // gra = pierwszenstwo
+        if (cmd) { void* op = 0; if (SUCCEEDED(vcall<FnP>(v[k], cmd == 1 ? 20 : cmd == 2 ? 16 : 17, &op))) rel(op); Sleep(150); }
+        m = info(v[k]); for (void*& x : v) rel(x); return m;
     }
 };
+static Media g_held; static ULONGLONG g_heldAt; // zatrzymane z paska: programy radiowe koncza wtedy zgloszenie, a my pamietamy, co wznowic
+static Media mediaStep(WinRt& rt, int cmd) {
+    static Media last; bool held = g_held.on; if (held && GetTickCount64() - g_heldAt > 600000) { g_held = Media(); held = false; }
+    if (cmd && held) { WORD k = cmd == 1 ? VK_MEDIA_PLAY_PAUSE : cmd == 2 ? VK_MEDIA_NEXT_TRACK : VK_MEDIA_PREV_TRACK; INPUT i[2] = {}; for (auto& x : i) { x.type = INPUT_KEYBOARD; x.ki.wVk = k; x.ki.dwFlags = KEYEVENTF_EXTENDEDKEY; } i[1].ki.dwFlags |= KEYEVENTF_KEYUP; SendInput(2, i, sizeof(INPUT)); Sleep(300); cmd = 0; }
+    if (cmd == 1 && last.on && last.play) { g_held = last; g_held.play = false; g_heldAt = GetTickCount64(); }
+    Media m = rt.read(cmd); last = m; if (m.on) { if (m.play) g_held = Media(); return m; } return g_held.on ? g_held : m;
+}
 struct Wmi {
     IWbemServices* s = 0;
     explicit Wmi(const wchar_t* ns) {
@@ -95,7 +109,7 @@ static void sysWorker() { // jeden watek na dane systemu: zawieszona usluga nie 
         }
         ch |= v != g_vol || (mu != 0) != (g_mut != 0); g_vol = v; g_mut = mu != 0;
         int bs = g_briSet.exchange(-1); if (n == 0 || bs >= 0 || (g_panelOpen && n % 5 == 0)) { if (!wm) wm.reset(new Wmi(L"ROOT\\WMI")); if (bs >= 0 && g_bri >= 0) { briWrite(*wm, bs); g_bri = bs; } else { int b = briRead(*wm); ch |= b != g_bri; g_bri = b; } }
-        { Media m = rt.read(g_mediaCmd.exchange(0)); std::lock_guard<std::mutex> l(g_mm); if (!(m == g_media)) { g_media = m; ch = true; } }
+        { Media m = mediaStep(rt, g_mediaCmd.exchange(0)); std::lock_guard<std::mutex> l(g_mm); if (!(m == g_media)) { g_media = m; ch = true; } }
         if (n % 2 == 0) {
             FILETIME a, b, c; if (GetSystemTimes(&a, &b, &c)) { auto q = [](FILETIME x) { return (ULONGLONG)x.dwHighDateTime << 32 | x.dwLowDateTime; }; ULONGLONG i = q(a), k = q(b), u = q(c), all = (k - lk) + (u - lu); if (li && all) { int p = (int)(100 - (i - li) * 100 / all); p = max(0, min(100, p)); ch |= p != g_cpu; g_cpu = p; } li = i; lk = k; lu = u; }
             MEMORYSTATUSEX m = { sizeof m }; if (GlobalMemoryStatusEx(&m)) { ch |= (int)m.dwMemoryLoad != g_ram; g_ram = (int)m.dwMemoryLoad; g_ramAll = m.ullTotalPhys / 1073741824.; g_ramUsed = (m.ullTotalPhys - m.ullAvailPhys) / 1073741824.; }
@@ -209,7 +223,7 @@ static void importPins() { // pierwszy raz: to, co bylo przypiete do paska Windo
 static Bitmap* winIcon(HWND h) {
     HICON ic = 0; DWORD_PTR r = 0; if (SendMessageTimeoutW(h, WM_GETICON, ICON_BIG, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 100, &r) && r) ic = (HICON)r;
     if (!ic) ic = (HICON)GetClassLongPtrW(h, GCLP_HICON);
-    return ic ? bmpFromIcon(ic, 32) : 0;
+    return ic ? bmpFromIcon(ic, iconPixels(ic)) : 0;
 }
 static BOOL CALLBACK enumTask(HWND h, LPARAM l) { if (isTask(h)) ((std::vector<HWND>*)l)->push_back(h); return TRUE; }
 static bool match(const Task& t, const WinId& d) {
@@ -286,7 +300,7 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     if (m.msg != NIM_ADD && m.msg != NIM_MODIFY) return false;
     if (!t) { if (!IsWindow(h)) return false; TIcon x; x.h = h; x.id = n.uID; x.hasGuid = hg; if (hg) x.guid = n.guid; g_tray.push_back(x); t = &g_tray.back(); added = m.msg == NIM_ADD; }
     t->h = h; if (n.uFlags & NIF_MESSAGE) t->cb = n.uCb;
-    if (n.uFlags & NIF_ICON) { delete t->bmp; t->bmp = bmpFromIcon((HICON)(LONG_PTR)(LONG)n.hIcon, 32); t->mono = monoKind(t->bmp); }
+    if (n.uFlags & NIF_ICON) { delete t->bmp; HICON ic = (HICON)(LONG_PTR)(LONG)n.hIcon; t->bmp = bmpFromIcon(ic, iconPixels(ic)); t->mono = monoKind(t->bmp); }
     if ((n.uFlags & NIF_TIP) && len >= base + 2) { size_t c = min<size_t>(128, (len - base) / 2), i = 0; while (i < c && n.tip[i]) i++; t->tip.assign(n.tip, i); }
     if ((n.uFlags & NIF_STATE) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, info) && (n.mask & NIS_HIDDEN)) t->hidden = (n.state & NIS_HIDDEN) != 0;
     g_trayDirty = true; return added;
