@@ -27,9 +27,13 @@ struct It { int t, i; double x, w; };
 static std::vector<It> g_it; static std::vector<std::pair<double, double>> g_grp; static int g_hot = -1, g_down = -1; static ULONGLONG g_volUntil; static size_t g_shown; static HWND g_lastFg;
 enum { P_NONE, P_DAY, P_QUICK, P_HW, P_TRAY, P_SET }; static int g_panel;
 static std::vector<int> trayVisible() { std::vector<int> v; for (size_t i = 0; i < g_tray.size(); i++) if (!g_tray[i].hidden && !g_tray[i].ours && g_tray[i].bmp && g_tray[i].cb) v.push_back((int)i); return v; }
+static const double TRAY = 17, TCELL = 36, TPAD = 8; // ikony przy zegarze: ten sam rozmiar na pasku i w okienku, jak w Windows
+static size_t trayDirect(size_t n) { return !has(W_TRAY) ? 0 : n <= 4 ? n : 3; } // tyle ikon widac od razu na pasku
+static std::vector<int> trayRest() { auto v = trayVisible(); size_t d = trayDirect(v.size()); if (d < v.size()) v.resize(v.size() - d); return v; } // reszta: tylko te, ktorych nie ma na pasku
+static int trayCols(size_t n) { return (int)max<size_t>(1, min<size_t>(n > 12 ? 5 : n > 4 && n <= 6 ? 3 : 4, n)); }
 static Media media() { std::lock_guard<std::mutex> l(g_mm); return g_media; }
 static void barLayout(G& q, double W) {
-    g_it.clear(); g_grp.clear(); bool isl = g_s.style == ST_ISL; double m = isl ? 10 : 6, pad = isl ? 4 : 2, cell = isl ? 42 : 44, gap = 2; auto tr = trayVisible(); size_t direct = !has(W_TRAY) ? 0 : tr.size() <= 4 ? tr.size() : 3;
+    g_it.clear(); g_grp.clear(); bool isl = g_s.style == ST_ISL; double m = isl ? 10 : 6, pad = isl ? 4 : 2, cell = isl ? 42 : 44, gap = 2; auto tr = trayVisible(); size_t direct = trayDirect(tr.size());
     std::vector<It> r; auto add = [&](int t, int i, double w) { r.push_back({ t, i, 0, w }); }; double ram = W;
     if (has(W_TRAY) && tr.size() > direct) add(B_TRAYMORE, 0, 28);
     for (size_t i = 0; i < direct; i++) add(B_TRAY, tr[tr.size() - direct + i], 30);
@@ -88,7 +92,7 @@ static void barPaint(G& q, double W, double H) {
         case B_PLAY: q.icon(media().play ? I_PAUSE : I_PLAY, x + 7, cy - 10, 20, ink, !media().play, 2.6); break;
         case B_NEXT: q.icon(I_NEXT, x + 8, cy - 9, 18, ink, false, 2); break;
         case B_TRAYMORE: q.icon(g_s.top ? I_DOWN : I_UP, x + 5, cy - 9, 18, ink); break;
-        case B_TRAY: { auto& t = g_tray[i.i]; trayIcon(q, t, x + (w - 20) / 2, cy - 10, 20, ink, air || g_t.dark); t.at = { (LONG)(g_mon.left + x * g_k), g_s.top ? g_mon.top : (LONG)(g_mon.bottom - H * g_k), (LONG)(g_mon.left + (x + w) * g_k), g_s.top ? (LONG)(g_mon.top + H * g_k) : g_mon.bottom }; break; }
+        case B_TRAY: { auto& t = g_tray[i.i]; trayIcon(q, t, x + (w - TRAY) / 2, cy - TRAY / 2, TRAY, ink, air || g_t.dark); t.at = { (LONG)(g_mon.left + x * g_k), g_s.top ? g_mon.top : (LONG)(g_mon.bottom - H * g_k), (LONG)(g_mon.left + (x + w) * g_k), g_s.top ? (LONG)(g_mon.top + H * g_k) : g_mon.bottom }; break; }
         case B_WEA: q.icon(weaIcon(g_wea.code, g_wea.day), x + 9, cy - 10, 20, ink); text(deg(g_wea.now), x + 35, by, w - 35, bh, 14, ink, true, 0); break;
         case B_HW: ringDraw(q, x + 11, cy - 10, 20, max((int)g_cpu, (int)g_ram), acc, air ? argb(70, 255, 255, 255) : g_t.hov); if (w > 50) text(std::to_wstring(max((int)g_cpu, (int)g_ram)) + L"%", x + 39, by, w - 40, bh, 14, ink, true, 0); break;
         case B_QUICK: { q.icon(netIcon(), x + 10, cy - 10, 20, ink); q.icon(volIcon(), x + 38, cy - 10, 20, ink); if (i.i) { SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); batIcon(q, x + 66, cy - 6, ink, p.BatteryLifePercent, p.ACLineStatus == 1); } break; }
@@ -193,7 +197,7 @@ struct UI { // elementy panelu; kazdy klikalny zapisuje swoje miejsce
     void bar(double x, double y, double w, double v) { q.rr(x, y, w, 5, 2.5, g_t.hov); q.rr(x, y, max(5., w * max(0., min(1., v))), 5, 2.5, g_t.acc); }
     void slider(const char* ic, double x, double y, double w, int act, int v, int mute) { tile(x, y, w, 48); if (mute) round(ic, x + 6, y + 6, 36, mute, 0, false); else q.icon(ic, x + 14, y + 14, 20, g_t.ink); double sx = x + 52, sw = w - 52 - 54; zone(sx - 8, y + 4, sw + 16, 40, act); focus(sx - 8, y + 6, sw + 16, 36, 10); q.rr(sx, y + 21, sw, 6, 3, g_t.hov); q.rr(sx, y + 21, max(6., sw * v / 100.), 6, 3, g_t.acc); q.rr(sx + sw * v / 100. - 8, y + 16, 16, 16, 8, g_t.acc); q.rr(sx + sw * v / 100. - 3.5, y + 20.5, 7, 7, 3.5, g_t.onAcc); q.text(std::to_wstring(v), x + w - 48, y, 34, 48, 14, g_t.ink, true, 2); }
 };
-static double panelW() { return g_panel == P_DAY ? 640 : g_panel == P_SET ? 560 : g_panel == P_TRAY ? 236 : 372; }
+static double panelW() { return g_panel == P_DAY ? 640 : g_panel == P_SET ? 560 : g_panel == P_TRAY ? 2 * TPAD + trayCols(trayRest().size()) * TCELL : 372; }
 static double cityField(UI& u, double x, double y, double w) { // pole z miastem; pogoda laczy sie z internetem dopiero po jego wpisaniu
     G& q = u.q; bool hot = u.zone(x, y, w, 40, A_CITY); q.rr(x, y, w, 40, 12, hot || g_city ? g_t.hov : g_t.tile); q.ring(x, y, w, 40, 12, g_city ? g_t.acc : g_t.hov, g_city ? 2 : 1); q.icon(I_PIN, x + 11, y + 11, 18, g_t.dim); ws s = g_city ? g_buf : g_s.city; if (s.empty() && !g_city) q.text(T(L"Wpisz miasto"), x + 36, y, w - 44, 40, 14, g_t.dim); else { double tw = min(w - 46, q.tw(s, 14, true)); q.text(s, x + 36, y, w - 44, 40, 14, g_t.ink, true); if (g_city) q.rr(x + 37 + tw, y + 11, 1.6, 18, 0, g_t.acc); } return 40;
 }
@@ -234,8 +238,9 @@ static double paintHw(UI& u) {
     u.btn(T(L"Menedżer zadań"), x, y + 2, w, 42, A_TASKMGR, 0, false); return y + 44 + 14;
 }
 static double paintTray(UI& u) {
-    auto v = trayVisible(); double x = 14, y = 14, c = 52; for (size_t i = 0; i < v.size(); i++) { double X = x + i % 4 * c, Y = y + i / 4 * c; auto& t = g_tray[v[i]]; bool hot = u.zone(X, Y, c, c, A_TRAY, v[i]); if (hot) u.q.rr(X + 2, Y + 2, c - 4, c - 4, 13, g_t.hov); u.focus(X + 3, Y + 3, c - 6, c - 6, 12); trayIcon(u.q, t, X + 15, Y + 15, 22, g_t.ink, g_t.dark); t.at = { (LONG)(g_px + X * g_pk), (LONG)(g_py + Y * g_pk), (LONG)(g_px + (X + c) * g_pk), (LONG)(g_py + (Y + c) * g_pk) }; }
-    return y + ((max<size_t>(1, v.size()) + 3) / 4) * c + 14;
+    auto v = trayRest(); int n = trayCols(v.size()); double c = TCELL;
+    for (size_t i = 0; i < v.size(); i++) { double X = TPAD + i % n * c, Y = TPAD + i / n * c; auto& t = g_tray[v[i]]; bool hot = u.zone(X, Y, c, c, A_TRAY, v[i]); if (hot) u.q.rr(X + 1, Y + 1, c - 2, c - 2, 8, g_t.hov); u.focus(X + 1, Y + 1, c - 2, c - 2, 8); trayIcon(u.q, t, X + (c - TRAY) / 2, Y + (c - TRAY) / 2, TRAY, g_t.ink, g_t.dark); t.at = { (LONG)(g_px + X * g_pk), (LONG)(g_py + Y * g_pk), (LONG)(g_px + (X + c) * g_pk), (LONG)(g_py + (Y + c) * g_pk) }; }
+    return 2 * TPAD + (max<size_t>(1, v.size()) + n - 1) / n * c;
 }
 static double paintSet(UI& u) {
     G& q = u.q; double x = 20, y = 16, w = 520; if (Bitmap* b = resBmp(3)) q.img(b, x, y, 44); ws nm = APPNAME, by = L" by Paker"; size_t p = nm.find(by); ws a = p == ws::npos ? nm : nm.substr(0, p); double aw = q.tw(a, 19, true); q.text(a, x + 56, y, aw + 4, 26, 19, g_t.ink, true); q.text(L"by Paker", x + 62 + aw, y + 2, 90, 26, 14.5, g_t.dim); q.text(T(L"upiększy pasek zadań (wersja testowa)"), x + 56, y + 25, w - 110, 20, 13, g_t.dim); u.round("M6 6L18 18M18 6L6 18", x + w - 36, y + 3, 36, A_CLOSE, 0, false); y += 60;
@@ -271,8 +276,8 @@ static void panelDraw(bool fresh = false) {
     if (fresh || g_panel != P_SET) { g_px = max((int)g_work.left + m, min((int)g_work.right - m - w, g_ax - w / 2)); g_py = g_s.top ? g_work.top + m : g_work.bottom - m - h; }
     bool lite = g_s.style == ST_LITE || highContrast(); if (fresh && !lite) snapBack({ g_work.left, g_work.top, g_work.right, g_work.bottom }); if (!g_pan.size(w, h)) return;
     g_pan.draw(g_pk, [&](G& q) {
-        GraphicsPath p; G::rpath(p, 0, 0, W, H, 24); if (g_back && !lite) { TextureBrush b(g_back, WrapModeClamp); b.TranslateTransform((REAL)((g_backAt.left - g_px) / g_pk), (REAL)((g_backAt.top - g_py) / g_pk)); b.ScaleTransform((REAL)(1 / g_pk), (REAL)(1 / g_pk)); SolidBrush z(g_t.solid); q.g.FillPath(&z, &p); q.g.FillPath(&b, &p); Color c = g_t.glass; SolidBrush t(argb(g_t.dark ? 175 : 192, c.GetR(), c.GetG(), c.GetB())); q.g.FillPath(&t, &p); } else { SolidBrush b(g_t.solid); q.g.FillPath(&b, &p); }
-        q.g.SetClip(&p); paintPanel(q); q.g.ResetClip(); q.ring(0, 0, W, H, 24, lite ? argb(70, 110, 120, 140) : g_t.line, 1.2);
+        double rad = g_panel == P_TRAY ? 13 : 24; GraphicsPath p; G::rpath(p, 0, 0, W, H, rad); if (g_back && !lite) { TextureBrush b(g_back, WrapModeClamp); b.TranslateTransform((REAL)((g_backAt.left - g_px) / g_pk), (REAL)((g_backAt.top - g_py) / g_pk)); b.ScaleTransform((REAL)(1 / g_pk), (REAL)(1 / g_pk)); SolidBrush z(g_t.solid); q.g.FillPath(&z, &p); q.g.FillPath(&b, &p); Color c = g_t.glass; SolidBrush t(argb(g_t.dark ? 175 : 192, c.GetR(), c.GetG(), c.GetB())); q.g.FillPath(&t, &p); } else { SolidBrush b(g_t.solid); q.g.FillPath(&b, &p); }
+        q.g.SetClip(&p); paintPanel(q); q.g.ResetClip(); q.ring(0, 0, W, H, rad, lite ? argb(70, 110, 120, 140) : g_t.line, 1.2);
     });
     int dy = (g_s.top ? -1 : 1) * g_anim * (int)(2 * g_k); g_pan.show(g_px, g_py + dy, 255 - g_anim * 40);
 }

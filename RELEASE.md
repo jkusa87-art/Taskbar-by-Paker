@@ -1,3 +1,11 @@
+## 0.1.4 (wersja testowa)
+
+- okienko z ikonami programów (strzałka przy zegarze) jest dużo mniejsze, a ikony mają w nim taki sam rozmiar jak na pasku i są ostrzejsze
+- w okienku są tylko ikony, których nie widać na pasku, bez powtórek
+- ikony przy zegarze są bardziej równe
+
+The hidden icons window (the arrow next to the clock) is much smaller, its icons are the same size as on the bar and sharper, and icons already visible on the bar are no longer repeated there.
+
 ## 0.1.3 (wersja testowa)
 
 - bateria nie pokazuje się już dwa razy (to samo dla głośności i sieci)
