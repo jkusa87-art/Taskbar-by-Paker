@@ -113,7 +113,7 @@ static void place() { // miejsce na ekranie; okna zmaksymalizowane koncza sie na
     SHAppBarMessage(ABM_SETPOS, &a); barDraw(); GetMonitorInfoW(m, &mi); g_work = g_mon; if (g_s.top) g_work.top += h; else g_work.bottom -= h;
 }
 static void workCheck() { // Windows zwalnia miejsce po swoim pasku z opoznieniem
-    static int tries = 0; MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(POINT{ g_mon.left + 1, g_mon.top + 1 }, MONITOR_DEFAULTTOPRIMARY), &mi); bool ok = g_s.top ? mi.rcWork.top == g_work.top : mi.rcWork.bottom == g_work.bottom; if (ok) tries = 0; else if (tries++ < 5) place();
+    static int tries = 0; MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(POINT{ g_mon.left + 1, g_mon.top + 1 }, MONITOR_DEFAULTTOPRIMARY), &mi); bool ok = g_s.top ? mi.rcWork.top == g_work.top : mi.rcWork.bottom == g_work.bottom; if (ok) { tries = 0; return; } if (tries++ > 5 && tries % 10) return; if (tries > 1) { APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; SHAppBarMessage(ABM_REMOVE, &a); } place(); // ponowne zgloszenie wymusza przeliczenie miejsca
 }
 static bool fullScreen() {
     HWND f = GetForegroundWindow(); if (!f || MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(g_bar.h, MONITOR_DEFAULTTOPRIMARY)) return false;
