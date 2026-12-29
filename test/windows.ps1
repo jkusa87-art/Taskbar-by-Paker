@@ -41,7 +41,8 @@ function RealOn { $h = Real; $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h)
 function Bar { [U]::FindWindow('PakerTaskbarBar', $n0) }
 function BarOn { $h = Bar; $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h) }
 function Panel { $h = [U]::FindWindow('PakerTaskbarPanel', $n0); $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h) }
-function Items { Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | ForEach-Object { $a = $_ -split '\|'; [pscustomobject]@{ T = [int]$a[0]; X = [int]$a[1]; Y = [int]$a[2]; N = $a[3]; Name = $a[4]; Key = $a[5] } } }
+function Items { for ($q = 0; $q -lt 20; $q++) { try { return ItemsNow } catch { Start-Sleep -Milliseconds 100 } } }
+function ItemsNow { Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | ForEach-Object { $a = $_ -split '\|'; [pscustomobject]@{ T = [int]$a[0]; X = [int]$a[1]; Y = [int]$a[2]; N = $a[3]; Name = $a[4]; Key = $a[5] } } }
 function Item($t, $m = '') { Items | Where-Object { $_.T -eq $t -and ("$($_.Name)|$($_.Key)" -like "*$m*") } | Select-Object -First 1 }
 function Quit { Start-Process $exe '/exit' -Wait; Start-Sleep 1 }
 function Run($a = '') { Start-Process $exe "/lang=pl /test /background $a"; Wait 12 { BarOn } | Out-Null; Start-Sleep 3 }

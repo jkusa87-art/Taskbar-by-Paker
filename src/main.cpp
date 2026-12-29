@@ -3,7 +3,7 @@
 #include "sys.h"
 #define APPNAME T(L"Pasek Zadań by Paker")
 
-static Layer g_bar, g_pan, g_tip; static double g_k = 1; static RECT g_mon, g_work; static UINT g_tbCreated; static bool g_full, g_registered; static HMODULE g_ux;
+static Layer g_bar, g_pan, g_tip; static double g_k = 1; static RECT g_mon, g_work; static UINT g_tbCreated; static bool g_full; static HMODULE g_ux;
 static double BH() { return g_s.style == ST_ISL ? 60 : 50; }
 static bool has(int w) { return (g_s.show & w) != 0; }
 static ws timeText() { wchar_t b[64] = L""; GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, 0, 0, b, 64); return b; }
@@ -91,9 +91,10 @@ static void barPaint(G& q, double W, double H) {
         }
     }
 }
+static ws tipLine(ws s) { for (auto& c : s) if (c == '\r' || c == '\n') c = ' '; return s; }
 static bool g_test; // uruchomiony z /test: zapisuje polozenie elementow dla testu na Windowsie
 static void testLayout() {
-    std::string o; for (auto& i : g_it) { int x = (int)(g_mon.left + (i.x + i.w / 2) * g_k), y = (int)(g_s.top ? g_mon.top + BH() / 2 * g_k : g_mon.bottom - BH() / 2 * g_k); o += std::to_string(i.t) + "|" + std::to_string(x) + "|" + std::to_string(y) + "|" + (i.t == B_TASK ? std::to_string(g_tasks[i.i].w.size()) + "|" + u8(g_tasks[i.i].name) + "|" + u8(g_tasks[i.i].key) : i.t == B_TRAY ? "0|" + u8(g_tray[i.i].tip) : "") + "\n"; } writeFile(dataDir() + L"\\uklad.txt", o);
+    std::string o; for (auto& i : g_it) { int x = (int)(g_mon.left + (i.x + i.w / 2) * g_k), y = (int)(g_s.top ? g_mon.top + BH() / 2 * g_k : g_mon.bottom - BH() / 2 * g_k); o += std::to_string(i.t) + "|" + std::to_string(x) + "|" + std::to_string(y) + "|" + (i.t == B_TASK ? std::to_string(g_tasks[i.i].w.size()) + "|" + u8(g_tasks[i.i].name) + "|" + u8(g_tasks[i.i].key) : i.t == B_TRAY ? "0|" + u8(tipLine(g_tray[i.i].tip)) : "") + "\n"; } writeFile(dataDir() + L"\\uklad.txt", o);
 }
 static void barDraw() {
     if (!g_bar.h) return;
@@ -106,7 +107,7 @@ static ws barSig() { // rysujemy tylko wtedy, gdy cos widocznego sie zmienilo
 static void barMaybe() { static ws was; ws s = barSig(); if (s != was) { was = s; barDraw(); } }
 static void place() { // miejsce na ekranie; okna zmaksymalizowane koncza sie na pasku
     POINT z = {}; MONITORINFO mi = { sizeof mi }; HMONITOR m = MonitorFromPoint(z, MONITOR_DEFAULTTOPRIMARY); GetMonitorInfoW(m, &mi); g_mon = mi.rcMonitor; SetWindowPos(g_bar.h, 0, g_mon.left, g_mon.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); UINT d = GetDpiForWindow(g_bar.h); g_k = (d ? d : 96) / 96.;
-    APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; a.uCallbackMessage = WM_BARCB; if (!g_registered) g_registered = SHAppBarMessage(ABM_NEW, &a) != 0;
+    APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; a.uCallbackMessage = WM_BARCB; SHAppBarMessage(ABM_NEW, &a); // po restarcie Eksploratora trzeba zglosic sie od nowa; powtorne zgloszenie nic nie zmienia
     int h = (int)(BH() * g_k + .5); a.uEdge = g_s.top ? ABE_TOP : ABE_BOTTOM; a.rc = g_mon; if (g_s.top) a.rc.bottom = a.rc.top + h; else a.rc.top = a.rc.bottom - h;
     SHAppBarMessage(ABM_SETPOS, &a); barDraw(); GetMonitorInfoW(m, &mi); g_work = g_mon; if (g_s.top) g_work.top += h; else g_work.bottom -= h;
 }
@@ -131,7 +132,7 @@ static ws tipText(const It& i) {
 static void tipShow() {
     if (g_hot < 0 || g_hot >= (int)g_it.size() || g_panel) return;
     It i = g_it[g_hot]; ws s = tipText(i); if (s.empty()) return;
-    for (auto& c : s) if (c == '\r' || c == '\n') c = ' ';
+    s = tipLine(s);
     double w = 0; g_tip.size(8, 8); g_tip.draw(1, [&](G& q) { w = min(420., q.tw(s, 13)) + 24; }); int W = (int)(w * g_k), H = (int)(32 * g_k); if (!g_tip.size(W, H)) return;
     g_tip.draw(g_k, [&](G& q) { q.rr(0, 0, w, 32, 10, g_t.solid); q.ring(0, 0, w, 32, 10, argb(50, 110, 120, 140)); q.text(s, 12, 0, w - 22, 32, 13, g_t.ink); });
     int x = (int)(g_mon.left + (i.x + i.w / 2) * g_k) - W / 2; x = max((int)g_mon.left + 6, min((int)g_mon.right - W - 6, x)); int y = g_s.top ? (int)(g_mon.top + (BH() + 4) * g_k) : (int)(g_mon.bottom - (BH() + 4) * g_k) - H; g_tip.show(x, y); SetWindowPos(g_tip.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -374,11 +375,11 @@ static void CALLBACK onWin(HWINEVENTHOOK, DWORD e, HWND h, LONG o, LONG c, DWORD
 static void fullCheck() { bool f = fullScreen(); if (f != g_full) { g_full = f; if (f) { tipHide(); panelClose(); } ShowWindow(g_bar.h, f ? SW_HIDE : SW_SHOWNA); } }
 static void takeOver() { hideTaskbar(); SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
 static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == g_tbCreated && m) { HWND t = realTray(); if (t && t != g_real) { g_registered = false; takeOver(); SetTimer(h, 3, 1500, 0); } return 0; } // Eksplorator uruchomil sie ponownie
+    if (m == g_tbCreated && m) { HWND t = realTray(); if (t && t != g_real) { takeOver(); } SetTimer(h, 3, 1500, 0); return 0; } // Eksplorator uruchomil sie ponownie
     if (m == g_shellMsg && m && (w & 0x7fff) == 6 /* HSHELL_REDRAW lub FLASH */) { if (w & 0x8000) for (auto& t : g_tasks) for (HWND q : t.w) if (q == (HWND)l && q != GetForegroundWindow() && !t.flash) { t.flash = true; barDraw(); } return 0; }
     switch (m) {
     case WM_TIMER:
-        if (w == 1) { static int n = 0; n++; fullCheck(); if (g_real && IsWindow(g_real)) { if (IsWindowVisible(g_real)) ShowWindowAsync(g_real, SW_HIDE); } else if (realTray()) takeOver(); if (FindWindowW(L"Shell_TrayWnd", 0) != g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); if (n % 3 == 0) { trayPrune(); if (g_trayDirty) { g_trayDirty = false; barDraw(); } if (!g_full) workCheck(); if (rescan()) barDraw(); } if (n % 1800 == 0 && has(W_WEA)) loadWeather(false); static ws clock; ws c = timeText(); if (c != clock) { clock = c; if (g_panel == P_DAY && !g_city) panelDraw(); } barMaybe(); }
+        if (w == 1) { static int n = 0; n++; fullCheck(); if (g_real && IsWindow(g_real)) { if (IsWindowVisible(g_real)) ShowWindowAsync(g_real, SW_HIDE); } else if (realTray()) { takeOver(); SetTimer(h, 3, 1500, 0); } if (FindWindowW(L"Shell_TrayWnd", 0) != g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); if (n % 3 == 0) { trayPrune(); if (g_trayDirty) { g_trayDirty = false; barDraw(); } if (!g_full) workCheck(); if (rescan()) barDraw(); } if (n % 1800 == 0 && has(W_WEA)) loadWeather(false); static ws clock; ws c = timeText(); if (c != clock) { clock = c; if (g_panel == P_DAY && !g_city) panelDraw(); } barMaybe(); }
         else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
     case WM_ICONOK: { auto* r = (IconRes*)l; g_icons[r->key] = r->bmp; delete r; barDraw(); return 0; }
     case WM_SYS: { if (w == 1) { if (g_trayDirty) { g_trayDirty = false; barDraw(); if (g_panel == P_TRAY) panelDraw(); } return 0; } static int v = -2, mu = -1; if (v != -2 && (v != g_vol || mu != g_mut) && g_vol >= 0) { g_volUntil = GetTickCount64() + 1600; SetTimer(g_bar.h, 6, 1650, 0); } v = g_vol; mu = g_mut; barMaybe(); if (g_panel == P_QUICK || g_panel == P_HW || (g_panel == P_DAY && !g_city)) if (g_zdrag < 0) panelDraw(); return 0; }
