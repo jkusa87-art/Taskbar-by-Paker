@@ -57,7 +57,7 @@ $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; Shot '01-instal
 Start-Process $Setup '/S' -Wait; Check 'po cichej instalacji pasek dziala' (Wait 15 { BarOn }); Start-Sleep 3; Shot '02-pierwszy-start'
 Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'autostart' ((Get-ItemProperty $runKey).PakerTaskbar -like '*PasekZadan.exe*/background'); Check 'skrot w menu Start' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Taskbar by Paker.lnk")
 Check 'pasek Windows schowany' (-not (RealOn)); Quit; Check 'zakonczenie: wraca pasek Windows' (Wait 6 { RealOn }); Check "stan paska jak przed ($([U]::TrayState()))" ([U]::TrayState() -eq $state0); Start-Sleep 2; Check "miejsce jak przed ($([U]::Work() -join ','))" ((([U]::Work()) -join ',') -eq ($work0 -join ',')); Check 'nie zostaje zaden proces' (Wait 10 { -not (Get-Process PasekZadan -ErrorAction SilentlyContinue) })
-$p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Get-Content "$Out\selftest.txt" -Encoding UTF8; Check 'testy wewnetrzne' ($p.ExitCode -eq 0)
+$p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Get-Content "$Out\selftest.txt" -Encoding UTF8; Check 'testy wewnetrzne' ($p.ExitCode -eq 0); Start-Process $exe "/lang=pl /render `"$PWD\$Out\obrazy`"" -Wait; Check 'obrazy okienek' (Test-Path "$Out\obrazy\pl-ciemny-ikony6.png")
 
 Run; Shot '03-pasek'; $r = [U]::Rect((Bar)); $w = [U]::Work(); Check "pasek na dole calego ekranu ($($r -join ','))" ($r[0] -eq 0 -and $r[2] -eq $scr.Width -and $r[3] -eq $scr.Height); Check "okna koncza sie na pasku ($($w -join ','))" ($w[3] -eq $r[1])
 Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | Write-Host
