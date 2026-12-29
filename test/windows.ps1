@@ -1,0 +1,94 @@
+﻿# Sprawdza program i instalator na prawdziwym Windowsie.
+param([string]$Setup, [string]$Out = 'win')
+$ErrorActionPreference = 'Stop'; New-Item -ItemType Directory -Force $Out | Out-Null
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class U {
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder b, int n);
+  [StructLayout(LayoutKind.Sequential)] public struct RC { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, out RC r, uint f);
+  [StructLayout(LayoutKind.Sequential)] struct ABD { public int cb; public IntPtr h; public uint m, e; public RC r; public IntPtr l; }
+  [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint m, ref ABD d);
+  public static uint TrayState() { var d = new ABD(); d.cb = Marshal.SizeOf(typeof(ABD)); return (uint)SHAppBarMessage(4, ref d); }
+  public static int[] Rect(IntPtr h) { RC r; GetWindowRect(h, out r); return new int[] { r.L, r.T, r.R, r.B }; }
+  public static int[] Work() { RC r; SystemParametersInfo(0x30, 0, out r, 0); return new int[] { r.L, r.T, r.R, r.B }; }
+  public static string Front() { var b = new StringBuilder(200); GetClassName(GetForegroundWindow(), b, 200); return b.ToString(); }
+  public static IntPtr Tray(uint pid) { IntPtr h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_TrayWnd", null)) != IntPtr.Zero) { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) return h; } return IntPtr.Zero; }
+  static void Btn(int x, int y, uint a, uint b) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); mouse_event(1,1,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(150); mouse_event(a,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(b,0,0,0,UIntPtr.Zero); }
+  public static void Click(int x, int y) { Btn(x, y, 2, 4); } public static void RClick(int x, int y) { Btn(x, y, 8, 16); }
+}
+'@
+[U]::SetProcessDPIAware() | Out-Null
+function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$PWD\$Out\$n.png"); $g.Dispose(); $i.Dispose() }
+$script:bad = 0
+function Check($n, $ok) { if ($ok) { Write-Host "OK   $n" } else { Write-Host "::error::BLAD: $n"; $script:bad++; Shot "blad-$($script:bad)" } }
+function Wait($s, $f) { for ($i = 0; $i -lt $s * 4; $i++) { if (& $f) { return $true }; Start-Sleep -Milliseconds 250 }; return $false }
+$dir = "$env:ProgramFiles\Taskbar by Paker"; $exe = "$dir\PasekZadan.exe"; $key = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PakerTaskbar'; $data = "$env:APPDATA\Paker\Taskbar\settings.txt"; $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $v = (Get-Content VERSION).Trim(); $n0 = [NullString]::Value
+function Real { foreach ($p in Get-Process explorer -ErrorAction SilentlyContinue) { $h = [U]::Tray($p.Id); if ($h -ne [IntPtr]::Zero) { return $h } }; [IntPtr]::Zero }
+function RealOn { $h = Real; $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h) }
+function Bar { [U]::FindWindow('PakerTaskbarBar', $n0) }
+function BarOn { $h = Bar; $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h) }
+function Panel { $h = [U]::FindWindow('PakerTaskbarPanel', $n0); $h -ne [IntPtr]::Zero -and [U]::IsWindowVisible($h) }
+function Items { Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | ForEach-Object { $a = $_ -split '\|'; [pscustomobject]@{ T = [int]$a[0]; X = [int]$a[1]; Y = [int]$a[2]; N = $a[3]; Name = $a[4]; Key = $a[5] } } }
+function Item($t, $m = '') { Items | Where-Object { $_.T -eq $t -and ("$($_.Name)|$($_.Key)" -like "*$m*") } | Select-Object -First 1 }
+function Quit { Start-Process $exe '/exit' -Wait; Start-Sleep 1 }
+function Run($a = '') { Start-Process $exe "/lang=pl /test /background $a"; Wait 12 { BarOn } | Out-Null; Start-Sleep 3 }
+$scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+Write-Host (Get-CimInstance Win32_OperatingSystem).Caption (Get-CimInstance Win32_OperatingSystem).Version "$($scr.Width)x$($scr.Height)"
+$state0 = [U]::TrayState(); $work0 = [U]::Work(); Write-Host "pasek Windows: stan $state0, miejsce $($work0 -join ',')"; Shot '00-przed'
+
+$p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; Shot '01-instalator'; Stop-Process $p -Force; Start-Sleep 1
+Start-Process $Setup '/S' -Wait; Check 'po cichej instalacji pasek dziala' (Wait 15 { BarOn }); Start-Sleep 3; Shot '02-pierwszy-start'
+Check 'rejestr' ((Get-ItemProperty $key).DisplayVersion -eq $v); Check 'autostart' ((Get-ItemProperty $runKey).PakerTaskbar -like '*PasekZadan.exe*/background'); Check 'skrot w menu Start' (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Taskbar by Paker.lnk")
+Check 'pasek Windows schowany' (-not (RealOn)); Quit; Check 'zakonczenie: wraca pasek Windows' (Wait 6 { RealOn }); Check "stan paska jak przed ($([U]::TrayState()))" ([U]::TrayState() -eq $state0); Start-Sleep 2; Check "miejsce jak przed ($([U]::Work() -join ','))" ((([U]::Work()) -join ',') -eq ($work0 -join ',')); Check 'nie zostaje zaden proces' (Wait 10 { -not (Get-Process PasekZadan -ErrorAction SilentlyContinue) })
+$p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; Get-Content "$Out\selftest.txt" -Encoding UTF8; Check 'testy wewnetrzne' ($p.ExitCode -eq 0)
+
+Run; Shot '03-pasek'; $r = [U]::Rect((Bar)); $w = [U]::Work(); Check "pasek na dole calego ekranu ($($r -join ','))" ($r[0] -eq 0 -and $r[2] -eq $scr.Width -and $r[3] -eq $scr.Height); Check "okna koncza sie na pasku ($($w -join ','))" ($w[3] -eq $r[1])
+Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | Write-Host
+# okna
+Start-Process charmap; Check 'nowe okno na pasku' (Wait 8 { (Item 2 'charmap').N -eq '1' }); $c = (Get-Process charmap).MainWindowHandle; Start-Sleep 1; Shot '04-okno'
+$i = Item 2 'charmap'; [U]::Click($i.X, $i.Y); Check 'klikniecie zwija okno' (Wait 4 { [U]::IsIconic($c) }); [U]::Click($i.X, $i.Y); Check 'klikniecie przywraca okno' (Wait 4 { -not [U]::IsIconic($c) -and [U]::GetForegroundWindow() -eq $c })
+Start-Process charmap; Check 'dwa okna w jednej ikonie' (Wait 8 { (Item 2 'charmap').N -eq '2' }); $i = Item 2 'charmap'; [U]::Click($i.X, $i.Y); Start-Sleep 1; Shot '05-lista-okien'; Check 'lista okien' ([U]::FindWindow('#32768', $n0) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+[U]::RClick($i.X, $i.Y); Start-Sleep 1; Shot '06-menu-programu'; Check 'menu programu' ([U]::FindWindow('#32768', $n0) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{UP}{UP}{ENTER}'); Start-Sleep 1; Check 'przypiecie zapisane' ((Get-Content $data -Raw) -match 'pin=.*charmap')
+Get-Process charmap | Stop-Process; Check 'przypiety zostaje bez okien' (Wait 6 { (Item 2 'charmap').N -eq '0' }); $i = Item 2 'charmap'; [U]::Click($i.X, $i.Y); Check 'przypiety uruchamia program' (Wait 8 { $null -ne (Get-Process charmap -ErrorAction SilentlyContinue) }); Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process
+# okno na caly ekran i film
+$f = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'ProbaPaska'; `$f.WindowState = 'Maximized'; `$n = New-Object System.Windows.Forms.NotifyIcon; `$n.Icon = [System.Drawing.SystemIcons]::Shield; `$n.Text = 'Ikona probna'; `$n.Visible = `$true; `$n.add_MouseClick({ `$f.Text = 'Klik ' + `$_.Button }); `$f.add_KeyDown({ if (`$_.KeyCode -eq 'F9') { `$f.FormBorderStyle = 'None'; `$f.WindowState = 'Normal'; `$f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; `$f.TopMost = `$true } if (`$_.KeyCode -eq 'F8') { `$f.TopMost = `$false; `$f.FormBorderStyle = 'Sizable'; `$f.WindowState = 'Maximized' } }); [void]`$f.ShowDialog()"
+Check 'okno probne' (Wait 25 { [U]::FindWindow($n0, 'ProbaPaska') -ne [IntPtr]::Zero }); $h = [U]::FindWindow($n0, 'ProbaPaska'); Start-Sleep 2; $z = [U]::Rect($h); Shot '07-zmaksymalizowane'; Check "zmaksymalizowane nie wchodzi pod pasek ($($z -join ','))" ($z[3] -le ([U]::Rect((Bar)))[1] + 10)
+$t = $null; Wait 8 { $script:t = Item 7 'Ikona probna'; $null -ne $script:t } | Out-Null; if (-not $t) { Start-Process $exe '/tray'; Start-Sleep 2; Shot '08-ikony-panel'; Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | Write-Host; [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
+Check 'ikona programu przy zegarze' ($null -ne $t); if ($t) { [U]::Click($t.X, $t.Y); Check 'klikniecie ikony dochodzi do programu' (Wait 4 { [U]::FindWindow($n0, 'Klik Left') -ne [IntPtr]::Zero }); [U]::RClick($t.X, $t.Y); Check 'prawy przycisk dochodzi do programu' (Wait 4 { [U]::FindWindow($n0, 'Klik Right') -ne [IntPtr]::Zero }) }
+[U]::Click(400, 300); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{F9}'); Check 'na pelnym ekranie pasek znika' (Wait 5 { -not (BarOn) }); Shot '09-pelny-ekran'; [System.Windows.Forms.SendKeys]::SendWait('{F8}'); Check 'po pelnym ekranie pasek wraca' (Wait 5 { BarOn }); Stop-Process $f -Force; Check 'ikona zamknietego programu znika' (Wait 8 { $null -eq (Item 7 'Ikona probna') })
+# panele
+$i = Item 4; [U]::Click($i.X, $i.Y); Start-Sleep 2; Shot '10-dzien'; Check 'panel dnia' (Panel); [U]::Click($i.X, $i.Y); Start-Sleep 1; Check 'drugie klikniecie zamyka' (-not (Panel))
+$i = Item 11; [U]::Click($i.X, $i.Y); Start-Sleep 2; Shot '11-szybkie'; Check 'szybkie ustawienia' (Panel); [System.Windows.Forms.SendKeys]::SendWait('{TAB}{RIGHT}'); Start-Sleep 1; Shot '12-klawiatura'; [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1; Check 'Esc zamyka' (-not (Panel))
+$i = Item 10; [U]::Click($i.X, $i.Y); Start-Sleep 5; Shot '13-sprzet'; Check 'stan sprzetu' (Panel); [U]::Click(300, 200); Start-Sleep 1; Check 'klikniecie obok zamyka' (-not (Panel))
+[U]::SetCursorPos((Item 12).X, (Item 12).Y) | Out-Null; [U]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; Shot '14-podpowiedz'; [U]::RClick([int]($scr.Width * .3), (Item 1).Y); Start-Sleep 1; Shot '15-menu-paska'; Check 'menu paska' ([U]::FindWindow('#32768', $n0) -ne [IntPtr]::Zero); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+Start-Process $exe '/settings'; Start-Sleep 4; Shot '16-ustawienia'; Check 'okno ustawien' (Panel); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 1; Check 'Enter zamyka ustawienia' (-not (Panel))
+# Start
+$i = Item 1; [U]::Click($i.X, $i.Y); Start-Sleep 3; Shot '17-start'; Write-Host "po Start: $([U]::Front())"; Check 'przycisk Start otwiera menu' ([U]::Front() -like '*CoreWindow*'); Check 'pasek Windows dalej schowany' (-not (RealOn)); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+# awaria, zabity straznik, restart Eksploratora
+$main = { $o = 0; [U]::GetWindowThreadProcessId((Bar), [ref]$o) | Out-Null; $o }; $m = & $main; $g = Get-Process PasekZadan | Where-Object Id -ne $m; Check 'straznik dziala' ($null -ne $g); $g | Stop-Process -Force; Check 'straznik wstaje po zabiciu' (Wait 8 { @(Get-Process PasekZadan).Count -eq 2 })
+Stop-Process -Name explorer -Force; if (-not (Wait 12 { (Real) -ne [IntPtr]::Zero })) { Start-Process explorer; Wait 15 { (Real) -ne [IntPtr]::Zero } | Out-Null }; Start-Sleep 5; Check 'po restarcie Eksploratora pasek Windows schowany' (Wait 8 { -not (RealOn) }); Check 'po restarcie Eksploratora nasz pasek jest' (BarOn); $w = [U]::Work(); Check "miejsce po restarcie ($($w -join ','))" ($w[3] -eq ([U]::Rect((Bar)))[1]); Shot '18-po-restarcie-eksploratora'
+Stop-Process -Id (& $main) -Force; Check 'po awarii wraca pasek Windows' (Wait 12 { RealOn }); Start-Sleep 3; Check "po awarii stan paska jak przed ($([U]::TrayState()))" ([U]::TrayState() -eq $state0); Check 'straznik konczy prace' (Wait 10 { -not (Get-Process PasekZadan -ErrorAction SilentlyContinue) }); Shot '19-po-awarii'
+# style i jezyki
+$o = [IO.File]::ReadAllText($data); $k = 0
+foreach ($q in @('style=1', 'theme=1'), @('style=2', 'theme=2'), @('style=3', 'theme=2'), @('style=0', 'theme=2'), @('style=0', 'theme=1', 'top=1')) { $x = $o; foreach ($e in $q) { $x = $x -replace "(?m)^$(($e -split '=')[0])=\d+", $e }; [IO.File]::WriteAllText($data, $x); Run; Start-Process $exe '/day'; Start-Sleep 2; Shot "20-styl-$k"; if ($q -contains 'top=1') { $r = [U]::Rect((Bar)); Check "pasek na gorze ($($r -join ',') / $(([U]::Work()) -join ','))" ($r[1] -eq 0 -and ([U]::Work())[1] -eq $r[3]) }; Quit; $k++ }
+[IO.File]::WriteAllText($data, $o); foreach ($l in 'de', 'uk', 'zh') { Start-Process $exe "/lang=$l /settings"; Start-Sleep 5; Shot "21-$l"; Quit }
+# razem z Menu Start by Paker
+Invoke-WebRequest 'https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest/download/MenuStart-Windows.exe' -OutFile "$env:RUNNER_TEMP\menu.exe"; Start-Process "$env:RUNNER_TEMP\menu.exe" '/S' -Wait; Start-Sleep 6; Run; Start-Sleep 4; $i = Item 1; [U]::Click($i.X, $i.Y); Start-Sleep 3; Shot '22-z-menu-start'; $h = [U]::FindWindow('PakerMenuWnd', $n0); $z = [U]::Rect($h); Check "razem z Menu Start by Paker ($($z -join ','))" ([U]::IsWindowVisible($h) -and $z[3] -le ([U]::Rect((Bar)))[1] + 12); [System.Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Process "$env:ProgramFiles\Menu Start by Paker\MenuStart.exe" '/exit' -Wait
+# aktualizacja i odinstalowanie przy dzialajacym programie
+Start-Process $Setup '/S' -Wait; Check 'po aktualizacji pasek dziala' (Wait 15 { BarOn }); Check 'ustawienia zostaja' ((Get-Content $data -Raw) -match 'pin=.*charmap'); Start-Sleep 3
+$ws = New-Object -ComObject WScript.Shell; $desk = [Environment]::GetFolderPath('DesktopDirectory'); $k = $ws.CreateShortcut("$desk\Pasek Zażółć.lnk"); $k.TargetPath = $exe; $k.Save(); $k = $ws.CreateShortcut("$desk\Obcy.lnk"); $k.TargetPath = "$env:windir\System32\notepad.exe"; $k.Save()
+Start-Process "$dir\Odinstaluj.exe" '/S' -Wait; Check 'folder usuniety' (Wait 30 { -not (Test-Path $dir) }); Check 'po odinstalowaniu wraca pasek Windows' (Wait 10 { RealOn }); Check 'stan paska jak przed' ([U]::TrayState() -eq $state0); Check 'skrot usuniety, obcy zostaje' (-not (Test-Path "$desk\Pasek Zażółć.lnk") -and (Test-Path "$desk\Obcy.lnk")); Check 'rejestr i autostart usuniete' (-not (Test-Path $key) -and -not (Get-ItemProperty $runKey).PakerTaskbar); Start-Sleep 2; Shot '23-po-odinstalowaniu'
+if ($script:bad) { throw "Bledy: $($script:bad)" }

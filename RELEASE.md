@@ -1,0 +1,15 @@
+## 0.1.0 (wersja testowa)
+
+Pierwsza wersja paska zadań by Paker dla Windows 10 i 11.
+
+- cztery style: Wyspy, Listwa, Bez tła i Lekki (dla słabszych komputerów), pięć kolorów, jasny i ciemny motyw, pasek na dole albo na górze
+- kapsuła na środku: co teraz gra, pauza i następny utwór, a przy zmianie głośności jej poziom
+- panel dnia: zegar, muzyka, pogoda i kalendarz
+- szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu
+- stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
+- przypinanie programów i zmiana kolejności myszą, ikony programów działających w tle
+- po zamknięciu programu, także po awarii, wraca pasek Windows
+
+Znane ograniczenia: pasek jest na głównym ekranie, a na pozostałych zostaje pasek Windows. Ikony programów uruchomionych jako administrator mogą nie reagować na kliknięcie.
+
+First release of Taskbar by Paker for Windows 10 and 11: four styles, five colors, a capsule with your music, day panel with weather and calendar, quick settings, hardware status. When you close the program, or if it crashes, the Windows taskbar returns. Known limits: the bar appears on the main screen only, and icons of programs run as administrator may not respond to clicks.

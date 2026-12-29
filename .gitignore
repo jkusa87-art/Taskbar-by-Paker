@@ -1,0 +1,4 @@
+dist/
+win/
+__pycache__/
+src/i18n.inc
