@@ -1,3 +1,10 @@
+## 0.1.3 (wersja testowa)
+
+- bateria nie pokazuje się już dwa razy (to samo dla głośności i sieci)
+- ciemnoszare ikony, np. ChatGPT, dostają jasną podkładkę na ciemnym pasku
+
+The battery icon no longer appears twice (same for volume and network), and dark grey icons get a light backing on a dark bar.
+
 ## 0.1.2 (wersja testowa)
 
 - ostrzejsze ikony programów i ikony przy zegarze, trochę większe

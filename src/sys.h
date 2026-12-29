@@ -283,7 +283,7 @@ static void startGuard() {
 
 // ---------- ikony przy zegarze ----------
 // Programy zglaszaja ikony oknu klasy Shell_TrayWnd. Nasze ukryte okno o tej nazwie najpierw oddaje wszystko paskowi Windows, a potem zapamietuje ikone.
-struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; };
+struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false, ours = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; };
 static bool g_hostLog; static std::vector<TIcon> g_tray; static bool g_trayDirty;
 #pragma pack(push, 1)
 struct NID32 { DWORD cb, hWnd, uID, uFlags, uCb, hIcon; wchar_t tip[128]; DWORD state, mask; wchar_t info[256]; DWORD ver; wchar_t title[64]; DWORD infoFlags; GUID guid; DWORD balloon; };
@@ -292,6 +292,10 @@ struct RectMsg { DWORD sig, msg, cb, hWnd, uID; GUID guid; };
 #pragma pack(pop)
 static HWND h32(DWORD v) { return (HWND)(LONG_PTR)(LONG)v; }
 static TIcon* findIcon(HWND h, UINT id, const GUID* g) { for (auto& t : g_tray) if (g && t.hasGuid ? IsEqualGUID(t.guid, *g) : t.h == h && t.id == id) return &t; return 0; }
+static bool ownTwin(const TIcon& t) { // glosnosc, siec i bateria samego Windows: mamy wlasne przy zegarze, wiec drugich nie pokazujemy
+    if (t.hasGuid && t.guid.Data1 >= 0x7820AE73 && t.guid.Data1 <= 0x7820AE75 && t.guid.Data2 == 0x23E3 && t.guid.Data3 == 0x4229) return true;
+    wchar_t c[40] = L""; GetClassNameW(t.h, c, 40); return !lstrcmpiW(c, L"SystemTray_Main") && t.tip.find(L'%') != ws::npos; // bateria podaje procent
+}
 static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przyszlo; starsze programy wysylaja krotsza strukture
     const size_t base = FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, tip); if (len < base || m.sig != 0x34753423) return false; const NID32& n = m.n; HWND h = h32(n.hWnd); bool hg = (n.uFlags & NIF_GUID) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, balloon);
     TIcon* t = findIcon(h, n.uID, hg ? &n.guid : 0); bool added = false;
@@ -303,7 +307,7 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     if (n.uFlags & NIF_ICON) { delete t->bmp; HICON ic = (HICON)(LONG_PTR)(LONG)n.hIcon; t->bmp = bmpFromIcon(ic, iconPixels(ic)); t->mono = monoKind(t->bmp); }
     if ((n.uFlags & NIF_TIP) && len >= base + 2) { size_t c = min<size_t>(128, (len - base) / 2), i = 0; while (i < c && n.tip[i]) i++; t->tip.assign(n.tip, i); }
     if ((n.uFlags & NIF_STATE) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, info) && (n.mask & NIS_HIDDEN)) t->hidden = (n.state & NIS_HIDDEN) != 0;
-    g_trayDirty = true; return added;
+    t->ours = ownTwin(*t); if (g_hostLog) { wchar_t gs[50] = L"-", c[60] = L""; if (t->hasGuid) StringFromGUID2(t->guid, gs, 50); GetClassNameW(t->h, c, 60); std::string o; readFile(dataDir() + L"\\zgloszenia.txt", o); o += "ikona " + u8(c) + " " + u8(gs) + " " + u8(t->tip.substr(0, 40)) + (t->ours ? " (wlasna)" : "") + "\n"; writeFile(dataDir() + L"\\zgloszenia.txt", o); } g_trayDirty = true; return added;
 }
 static void trayPrune() { for (size_t i = 0; i < g_tray.size();) if (!IsWindow(g_tray[i].h)) { delete g_tray[i].bmp; g_tray.erase(g_tray.begin() + i); g_trayDirty = true; } else i++; }
 static void trayClick(const TIcon& t, UINT down, UINT up, POINT p) {

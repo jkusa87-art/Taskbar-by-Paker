@@ -26,7 +26,7 @@ enum { B_NONE, B_START, B_TASK, B_MORE, B_CAP, B_PLAY, B_NEXT, B_TRAY, B_TRAYMOR
 struct It { int t, i; double x, w; };
 static std::vector<It> g_it; static std::vector<std::pair<double, double>> g_grp; static int g_hot = -1, g_down = -1; static ULONGLONG g_volUntil; static size_t g_shown; static HWND g_lastFg;
 enum { P_NONE, P_DAY, P_QUICK, P_HW, P_TRAY, P_SET }; static int g_panel;
-static std::vector<int> trayVisible() { std::vector<int> v; for (size_t i = 0; i < g_tray.size(); i++) if (!g_tray[i].hidden && g_tray[i].bmp && g_tray[i].cb) v.push_back((int)i); return v; }
+static std::vector<int> trayVisible() { std::vector<int> v; for (size_t i = 0; i < g_tray.size(); i++) if (!g_tray[i].hidden && !g_tray[i].ours && g_tray[i].bmp && g_tray[i].cb) v.push_back((int)i); return v; }
 static Media media() { std::lock_guard<std::mutex> l(g_mm); return g_media; }
 static void barLayout(G& q, double W) {
     g_it.clear(); g_grp.clear(); bool isl = g_s.style == ST_ISL; double m = isl ? 10 : 6, pad = isl ? 4 : 2, cell = isl ? 42 : 44, gap = 2; auto tr = trayVisible(); size_t direct = !has(W_TRAY) ? 0 : tr.size() <= 4 ? tr.size() : 3;

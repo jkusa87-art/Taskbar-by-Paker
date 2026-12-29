@@ -39,7 +39,7 @@ using std::max; using std::min;
 #include "paker-wersja.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.1.2"
+#define VER L"0.1.3"
 
 // ---------- jezyki ----------
 enum { L_PL, L_EN, NLANG = 14 };
@@ -187,7 +187,8 @@ static Bitmap* bmpFrom(HBITMAP b) { // HBITMAP 32 bity -> bitmapa z przezroczyst
     return r;
 }
 static int monoKind(Bitmap* b, double need = .93) { // 1 cala jasna, -1 cala ciemna, 0 kolorowa: takie ikony gina na tle w tym samym kolorze
-    int n = 0, light = 0, dark = 0; for (UINT y = 0; b && y < b->GetHeight(); y++) for (UINT x = 0; x < b->GetWidth(); x++) { Color c; b->GetPixel(x, y, &c); if (c.GetA() < 100) continue; int hi = max((int)c.GetR(), max((int)c.GetG(), (int)c.GetB())), lo = min((int)c.GetR(), min((int)c.GetG(), (int)c.GetB())); n++; if (lo > 190 && hi - lo < 24) light++; if (hi < (need < .9 ? 110 : 75) && hi - lo < 24) dark++; }
+    int n = 0, light = 0, dark = 0, dim = 0, grey = 0; for (UINT y = 0; b && y < b->GetHeight(); y++) for (UINT x = 0; x < b->GetWidth(); x++) { Color c; b->GetPixel(x, y, &c); if (c.GetA() < 100) continue; int hi = max((int)c.GetR(), max((int)c.GetG(), (int)c.GetB())), lo = min((int)c.GetR(), min((int)c.GetG(), (int)c.GetB())); n++; if (hi - lo < 30) grey++; if (hi < 130) dim++; if (lo > 190 && hi - lo < 24) light++; if (hi < (need < .9 ? 110 : 75) && hi - lo < 24) dark++; }
+    if (need < .9 && n >= 8 && grey >= n * .9 && dim >= n * .3 && light < n * .35) return -1; // szara i ciemna, bez jasnych miejsc (np. ciemny znak z szara poswiata)
     return n < 8 ? 0 : light >= n * max(need, .9) ? 1 : dark >= n * need ? -1 : 0;
 }
 static Bitmap* bmpFromIcon(HICON ic, int s) {
