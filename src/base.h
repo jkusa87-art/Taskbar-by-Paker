@@ -186,6 +186,10 @@ static Bitmap* bmpFrom(HBITMAP b) { // HBITMAP 32 bity -> bitmapa z przezroczyst
     if (r->LockBits(&rc, ImageLockModeWrite, PixelFormat32bppPARGB, &d) == Ok) { for (int y = 0; y < h; y++) memcpy((BYTE*)d.Scan0 + y * d.Stride, &v[y * w], w * 4); r->UnlockBits(&d); }
     return r;
 }
+static int monoKind(Bitmap* b) { // 1 cala jasna, -1 cala ciemna, 0 kolorowa: takie ikony gina na tle w tym samym kolorze
+    int n = 0, light = 0, dark = 0; for (UINT y = 0; b && y < b->GetHeight(); y++) for (UINT x = 0; x < b->GetWidth(); x++) { Color c; b->GetPixel(x, y, &c); if (c.GetA() < 100) continue; int hi = max((int)c.GetR(), max((int)c.GetG(), (int)c.GetB())), lo = min((int)c.GetR(), min((int)c.GetG(), (int)c.GetB())); n++; if (lo > 190 && hi - lo < 24) light++; if (hi < 75 && hi - lo < 24) dark++; }
+    return n < 8 ? 0 : light >= n * .93 ? 1 : dark >= n * .93 ? -1 : 0;
+}
 static Bitmap* bmpFromIcon(HICON ic, int s) {
     if (!ic) return 0;
     BITMAPINFO bi = {}; bi.bmiHeader = { sizeof(BITMAPINFOHEADER), s, -s, 1, 32, BI_RGB }; void* bits = 0; HDC dc = CreateCompatibleDC(0); HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, 0, 0); if (!b) { DeleteDC(dc); return 0; }
@@ -271,6 +275,9 @@ struct G { // plotno: rysuje albo tylko mierzy
     void rr(double x, double y, double w, double h, double r, Color c) { if (!c.GetA() || w <= 0 || h <= 0) return; GraphicsPath p; rpath(p, x, y, w, h, r); SolidBrush q(c); g.FillPath(&q, &p); }
     void ring(double x, double y, double w, double h, double r, Color c, double t = 1) { GraphicsPath p; rpath(p, x + t / 2, y + t / 2, w - t, h - t, r - t / 2); Pen q(c, (REAL)t); g.DrawPath(&q, &p); }
     void img(Bitmap* b, double x, double y, double s) { if (!b) return; g.DrawImage(b, RectF((REAL)x, (REAL)y, (REAL)s, (REAL)s), 0, 0, (REAL)b->GetWidth(), (REAL)b->GetHeight(), UnitPixel); }
+    void mono(Bitmap* b, double x, double y, double s, Color c) { // jednobarwna ikona w kolorze napisow
+        if (!b) return; ColorMatrix m = { { { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 1, 0 }, { c.GetR() / 255.f, c.GetG() / 255.f, c.GetB() / 255.f, 0, 1 } } }; ImageAttributes a; a.SetColorMatrix(&m); g.DrawImage(b, RectF((REAL)x, (REAL)y, (REAL)s, (REAL)s), 0, 0, (REAL)b->GetWidth(), (REAL)b->GetHeight(), UnitPixel, &a);
+    }
     void icon(const char* d, double x, double y, double s, Color c, bool fill = false, double t = 1.9);
 };
 // Male rysunki zapisane jak w SVG, pole 24 x 24

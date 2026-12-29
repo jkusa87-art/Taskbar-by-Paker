@@ -55,6 +55,7 @@ static void ringDraw(G& q, double x, double y, double d, int v, Color c, Color b
 static const char* netIcon() { return g_net == 2 ? I_WIFI : g_net == 1 ? I_LAN : I_NONET; }
 static const char* volIcon() { return g_vol < 0 || g_mut || g_vol == 0 ? I_MUTE : g_vol < 50 ? I_VOL1 : I_VOL; }
 static void batIcon(G& q, double x, double y, Color c, int pct, bool chg) { q.ring(x, y, 22, 12, 3.5, c, 1.6); q.rr(x + 23, y + 4, 2, 4, 1, c); q.rr(x + 3, y + 3, 16 * max(6, pct) / 100., 6, 1.5, pct <= 20 && !chg ? argb(255, 214, 60, 46) : c); if (chg) { PointF z[] = { PointF((REAL)x + 13, (REAL)y - 1), PointF((REAL)x + 7, (REAL)y + 7), PointF((REAL)x + 11, (REAL)y + 7), PointF((REAL)x + 9, (REAL)y + 13), PointF((REAL)x + 15, (REAL)y + 5), PointF((REAL)x + 11, (REAL)y + 5) }; SolidBrush b(g_t.acc); q.g.FillPolygon(&b, z, 6); } }
+static void trayIcon(G& q, const TIcon& t, double x, double y, double s, Color ink, bool dark) { if (t.mono == (dark ? -1 : 1)) q.mono(t.bmp, x, y, s, ink); else q.img(t.bmp, x, y, s); }
 static void barPaint(G& q, double W, double H) {
     bool isl = g_s.style == ST_ISL, air = g_s.style == ST_AIR, lite = g_s.style == ST_LITE; double gy = isl ? (g_s.top ? 8 : 4) : 0, gh = isl ? 48 : H, cy = gy + gh / 2;
     barLayout(q, W); q.rr(0, 0, W, H, 0, argb(1, 0, 0, 0)); // prawie niewidoczne tlo, zeby prawy przycisk dzialal na calym pasku
@@ -83,7 +84,7 @@ static void barPaint(G& q, double W, double H) {
         case B_PLAY: q.icon(media().play ? I_PAUSE : I_PLAY, x + 7, cy - 10, 20, ink, !media().play, 2.6); break;
         case B_NEXT: q.icon(I_NEXT, x + 8, cy - 9, 18, ink, false, 2); break;
         case B_TRAYMORE: q.icon(g_s.top ? I_DOWN : I_UP, x + 5, cy - 9, 18, ink); break;
-        case B_TRAY: { auto& t = g_tray[i.i]; q.img(t.bmp, x + (w - 18) / 2, cy - 9, 18); t.at = { (LONG)(g_mon.left + x * g_k), g_s.top ? g_mon.top : (LONG)(g_mon.bottom - H * g_k), (LONG)(g_mon.left + (x + w) * g_k), g_s.top ? (LONG)(g_mon.top + H * g_k) : g_mon.bottom }; break; }
+        case B_TRAY: { auto& t = g_tray[i.i]; trayIcon(q, t, x + (w - 18) / 2, cy - 9, 18, ink, air || g_t.dark); t.at = { (LONG)(g_mon.left + x * g_k), g_s.top ? g_mon.top : (LONG)(g_mon.bottom - H * g_k), (LONG)(g_mon.left + (x + w) * g_k), g_s.top ? (LONG)(g_mon.top + H * g_k) : g_mon.bottom }; break; }
         case B_WEA: q.icon(weaIcon(g_wea.code, g_wea.day), x + 9, cy - 10, 20, ink); text(deg(g_wea.now), x + 35, by, w - 35, bh, 14, ink, true, 0); break;
         case B_HW: ringDraw(q, x + 11, cy - 10, 20, max((int)g_cpu, (int)g_ram), acc, air ? argb(70, 255, 255, 255) : g_t.hov); if (w > 50) text(std::to_wstring(max((int)g_cpu, (int)g_ram)) + L"%", x + 39, by, w - 40, bh, 14, ink, true, 0); break;
         case B_QUICK: { q.icon(netIcon(), x + 10, cy - 10, 20, ink); q.icon(volIcon(), x + 38, cy - 10, 20, ink); if (i.i) { SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); batIcon(q, x + 66, cy - 6, ink, p.BatteryLifePercent, p.ACLineStatus == 1); } break; }
@@ -204,7 +205,7 @@ static double paintDay(UI& u) {
 }
 static double paintQuick(UI& u) {
     G& q = u.q; double x = 14, y = 14, w = 167; struct Q { const char* i; const wchar_t *n, *s; int a; bool on; }; ws net = g_net == 2 ? T(L"Połączono") : g_net == 1 ? T(L"Kabel") : T(L"Brak połączenia"); bool dk = sysDark();
-    Q v[] = { { I_WIFI, T(L"Sieć i Wi-Fi"), net.c_str(), A_WIFI, g_net != 0 }, { I_BT, L"Bluetooth", T(L"Urządzenia"), A_BT, false }, { I_MOON, T(L"Tryb ciemny"), dk ? T(L"Włączony") : T(L"Wyłączony"), A_DARK, dk }, { I_EYE, T(L"Nocne światło"), T(L"Ustawienia"), A_NIGHT, false }, { I_SHOT, T(L"Zrzut ekranu"), T(L"Zaznacz obszar"), A_SHOT, false }, { I_WIN, T(L"Ustawienia"), L"Windows", A_WINSET, false } };
+    Q v[] = { { netIcon(), T(L"Sieć i Wi-Fi"), net.c_str(), A_WIFI, g_net != 0 }, { I_BT, L"Bluetooth", T(L"Urządzenia"), A_BT, false }, { I_MOON, T(L"Tryb ciemny"), dk ? T(L"Włączony") : T(L"Wyłączony"), A_DARK, dk }, { I_EYE, T(L"Nocne światło"), T(L"Ustawienia"), A_NIGHT, false }, { I_SHOT, T(L"Zrzut ekranu"), T(L"Zaznacz obszar"), A_SHOT, false }, { I_WIN, T(L"Ustawienia"), L"Windows", A_WINSET, false } };
     for (int i = 0; i < 6; i++) { double X = x + (i & 1) * (w + 10), Y = y + (i >> 1) * 72; bool hot = u.zone(X, Y, w, 62, v[i].a); q.rr(X, Y, w, 62, 16, v[i].on ? g_t.acc : g_t.tile); if (!v[i].on && g_s.style == ST_LITE) q.ring(X, Y, w, 62, 16, g_t.line); if (hot) q.rr(X, Y, w, 62, 16, v[i].on ? argb(36, 255, 255, 255) : g_t.hov); u.focus(X, Y, w, 62, 16); Color c = v[i].on ? g_t.onAcc : g_t.ink; q.icon(v[i].i, X + 14, Y + 20, 22, c); q.text(v[i].n, X + 47, Y + 12, w - 54, 20, q.fit(v[i].n, w - 54, 14, true), c, true); q.text(v[i].s, X + 47, Y + 32, w - 54, 18, q.fit(v[i].s, w - 54, 12.5, false), v[i].on ? c : g_t.dim); }
     y += 216; if (g_vol >= 0) { u.slider(volIcon(), x, y, 344, A_VOL, g_vol, A_MUTE); y += 58; } if (g_bri >= 0) { u.slider(I_SUN, x, y, 344, A_BRI, g_bri, 0); y += 58; }
     u.btn(T(L"Zablokuj"), x, y, 167, 42, A_LOCK, 0, false, I_LOCK); u.btn(T(L"Wygląd paska"), x + 177, y, 167, 42, A_SETTINGS, 0, false, I_GEAR); return y + 42 + 14;
@@ -221,7 +222,7 @@ static double paintHw(UI& u) {
     u.btn(T(L"Menedżer zadań"), x, y + 2, w, 42, A_TASKMGR, 0, false); return y + 44 + 14;
 }
 static double paintTray(UI& u) {
-    auto v = trayVisible(); double x = 14, y = 14, c = 52; for (size_t i = 0; i < v.size(); i++) { double X = x + i % 4 * c, Y = y + i / 4 * c; auto& t = g_tray[v[i]]; bool hot = u.zone(X, Y, c, c, A_TRAY, v[i]); if (hot) u.q.rr(X + 2, Y + 2, c - 4, c - 4, 13, g_t.hov); u.focus(X + 3, Y + 3, c - 6, c - 6, 12); u.q.img(t.bmp, X + 14, Y + 14, 24); t.at = { (LONG)(g_px + X * g_pk), (LONG)(g_py + Y * g_pk), (LONG)(g_px + (X + c) * g_pk), (LONG)(g_py + (Y + c) * g_pk) }; }
+    auto v = trayVisible(); double x = 14, y = 14, c = 52; for (size_t i = 0; i < v.size(); i++) { double X = x + i % 4 * c, Y = y + i / 4 * c; auto& t = g_tray[v[i]]; bool hot = u.zone(X, Y, c, c, A_TRAY, v[i]); if (hot) u.q.rr(X + 2, Y + 2, c - 4, c - 4, 13, g_t.hov); u.focus(X + 3, Y + 3, c - 6, c - 6, 12); trayIcon(u.q, t, X + 14, Y + 14, 24, g_t.ink, g_t.dark); t.at = { (LONG)(g_px + X * g_pk), (LONG)(g_py + Y * g_pk), (LONG)(g_px + (X + c) * g_pk), (LONG)(g_py + (Y + c) * g_pk) }; }
     return y + ((max<size_t>(1, v.size()) + 3) / 4) * c + 14;
 }
 static double paintSet(UI& u) {
@@ -258,7 +259,7 @@ static void panelDraw(bool fresh = false) {
     if (fresh || g_panel != P_SET) { g_px = max((int)g_work.left + m, min((int)g_work.right - m - w, g_ax - w / 2)); g_py = g_s.top ? g_work.top + m : g_work.bottom - m - h; }
     bool lite = g_s.style == ST_LITE || highContrast(); if (fresh && !lite) snapBack({ g_work.left, g_work.top, g_work.right, g_work.bottom }); if (!g_pan.size(w, h)) return;
     g_pan.draw(g_pk, [&](G& q) {
-        GraphicsPath p; G::rpath(p, 0, 0, W, H, 24); if (g_back && !lite) { TextureBrush b(g_back, WrapModeClamp); b.TranslateTransform((REAL)((g_backAt.left - g_px) / g_pk), (REAL)((g_backAt.top - g_py) / g_pk)); b.ScaleTransform((REAL)(1 / g_pk), (REAL)(1 / g_pk)); SolidBrush z(g_t.solid); q.g.FillPath(&z, &p); q.g.FillPath(&b, &p); Color c = g_t.glass; SolidBrush t(argb(g_t.dark ? 170 : 150, c.GetR(), c.GetG(), c.GetB())); q.g.FillPath(&t, &p); } else { SolidBrush b(g_t.solid); q.g.FillPath(&b, &p); }
+        GraphicsPath p; G::rpath(p, 0, 0, W, H, 24); if (g_back && !lite) { TextureBrush b(g_back, WrapModeClamp); b.TranslateTransform((REAL)((g_backAt.left - g_px) / g_pk), (REAL)((g_backAt.top - g_py) / g_pk)); b.ScaleTransform((REAL)(1 / g_pk), (REAL)(1 / g_pk)); SolidBrush z(g_t.solid); q.g.FillPath(&z, &p); q.g.FillPath(&b, &p); Color c = g_t.glass; SolidBrush t(argb(g_t.dark ? 175 : 192, c.GetR(), c.GetG(), c.GetB())); q.g.FillPath(&t, &p); } else { SolidBrush b(g_t.solid); q.g.FillPath(&b, &p); }
         q.g.SetClip(&p); paintPanel(q); q.g.ResetClip(); q.ring(0, 0, W, H, 24, lite ? argb(70, 110, 120, 140) : g_t.line, 1.2);
     });
     int dy = (g_s.top ? -1 : 1) * g_anim * (int)(2 * g_k); g_pan.show(g_px, g_py + dy, 255 - g_anim * 40);

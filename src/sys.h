@@ -227,7 +227,7 @@ static bool rescan() { // true = cos sie zmienilo
     auto put = [&](HWND h) {
         const WinId& d = idOf(h); for (auto& t : g_tasks) if (match(t, d)) { if (std::find(t.w.begin(), t.w.end(), h) == t.w.end()) t.w.push_back(h); return; }
         Task t; t.key = lower(!d.aumid.empty() ? d.aumid : d.exe); if (t.key.empty()) t.key = L"okno:" + std::to_wstring((ULONG_PTR)h); t.exe = lower(d.exe);
-        if (d.aumid.find(L'!') != ws::npos) { t.launch = t.icon = L"shell:AppsFolder\\" + d.aumid; t.name = titleOf(h); } else { t.launch = t.icon = d.exe; t.name = d.exe.empty() ? titleOf(h) : exeName(d.exe); if (!d.aumid.empty() || d.exe.empty()) t.own = winIcon(h); }
+        if (d.aumid.find(L'!') != ws::npos) { t.launch = t.icon = L"shell:AppsFolder\\" + d.aumid; t.name = titleOf(h); } else { t.launch = t.icon = d.exe; t.name = d.exe.empty() ? titleOf(h) : exeName(d.exe); if (!d.aumid.empty() || d.exe.empty() || !ExtractIconExW(d.exe.c_str(), -1, 0, 0, 0)) t.own = winIcon(h); }
         t.w.push_back(h); g_tasks.push_back(t);
     };
     for (auto& o : old) for (HWND h : o.w) if (live.count(h)) put(h);
@@ -269,7 +269,7 @@ static void startGuard() {
 
 // ---------- ikony przy zegarze ----------
 // Programy zglaszaja ikony oknu klasy Shell_TrayWnd. Nasze ukryte okno o tej nazwie najpierw oddaje wszystko paskowi Windows, a potem zapamietuje ikone.
-struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false; Bitmap* bmp = 0; ws tip; RECT at = {}; };
+struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; };
 static std::vector<TIcon> g_tray; static bool g_trayDirty;
 #pragma pack(push, 1)
 struct NID32 { DWORD cb, hWnd, uID, uFlags, uCb, hIcon; wchar_t tip[128]; DWORD state, mask; wchar_t info[256]; DWORD ver; wchar_t title[64]; DWORD infoFlags; GUID guid; DWORD balloon; };
@@ -286,7 +286,7 @@ static bool trayApply(const TrayMsg& m, size_t len) { // len: tyle bajtow przysz
     if (m.msg != NIM_ADD && m.msg != NIM_MODIFY) return false;
     if (!t) { if (!IsWindow(h)) return false; TIcon x; x.h = h; x.id = n.uID; x.hasGuid = hg; if (hg) x.guid = n.guid; g_tray.push_back(x); t = &g_tray.back(); added = m.msg == NIM_ADD; }
     t->h = h; if (n.uFlags & NIF_MESSAGE) t->cb = n.uCb;
-    if (n.uFlags & NIF_ICON) { delete t->bmp; t->bmp = bmpFromIcon((HICON)(LONG_PTR)(LONG)n.hIcon, 32); }
+    if (n.uFlags & NIF_ICON) { delete t->bmp; t->bmp = bmpFromIcon((HICON)(LONG_PTR)(LONG)n.hIcon, 32); t->mono = monoKind(t->bmp); }
     if ((n.uFlags & NIF_TIP) && len >= base + 2) { size_t c = min<size_t>(128, (len - base) / 2), i = 0; while (i < c && n.tip[i]) i++; t->tip.assign(n.tip, i); }
     if ((n.uFlags & NIF_STATE) && len >= FIELD_OFFSET(TrayMsg, n) + FIELD_OFFSET(NID32, info) && (n.mask & NIS_HIDDEN)) t->hidden = (n.state & NIS_HIDDEN) != 0;
     g_trayDirty = true; return added;
