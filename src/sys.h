@@ -270,7 +270,7 @@ static void startGuard() {
 // ---------- ikony przy zegarze ----------
 // Programy zglaszaja ikony oknu klasy Shell_TrayWnd. Nasze ukryte okno o tej nazwie najpierw oddaje wszystko paskowi Windows, a potem zapamietuje ikone.
 struct TIcon { HWND h; UINT id, cb = 0, ver = 0; GUID guid = {}; bool hasGuid = false, hidden = false; int mono = 0; Bitmap* bmp = 0; ws tip; RECT at = {}; };
-static std::vector<TIcon> g_tray; static bool g_trayDirty;
+static bool g_hostLog; static std::vector<TIcon> g_tray; static bool g_trayDirty;
 #pragma pack(push, 1)
 struct NID32 { DWORD cb, hWnd, uID, uFlags, uCb, hIcon; wchar_t tip[128]; DWORD state, mask; wchar_t info[256]; DWORD ver; wchar_t title[64]; DWORD infoFlags; GUID guid; DWORD balloon; };
 struct TrayMsg { DWORD sig, msg; NID32 n; };
@@ -300,6 +300,7 @@ static void trayClick(const TIcon& t, UINT down, UINT up, POINT p) {
 static LRESULT CALLBACK hostProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_COPYDATA) {
         auto* c = (COPYDATASTRUCT*)l; LRESULT r = 0; HWND real = g_real && IsWindow(g_real) ? g_real : realTray(); DWORD_PTR x = 0; if (real && SendMessageTimeoutW(real, m, w, l, SMTO_ABORTIFHUNG, 3000, &x)) r = (LRESULT)x;
+        if (g_hostLog && c && c->dwData == 0) { std::string o; readFile(dataDir() + L"\\zgloszenia.txt", o); DWORD msg = 0; if (c->cbData >= 44) memcpy(&msg, (BYTE*)c->lpData + (c->cbData >= 64 ? 48 : 40), 4); o += "dane " + std::to_string(c->cbData) + " polecenie " + std::to_string(msg) + " wynik " + std::to_string(r) + " blad " + std::to_string(GetLastError()) + "\n"; writeFile(dataDir() + L"\\zgloszenia.txt", o); }
         if (c && c->dwData == 1 && c->lpData) { TrayMsg t = {}; size_t n = min<size_t>(c->cbData, sizeof t); memcpy(&t, c->lpData, n); if (trayApply(t, n)) r = TRUE; if (g_trayDirty) PostMessageW(g_main, WM_SYS, 1, 0); }
         else if (c && c->dwData == 3 && c->lpData && c->cbData >= sizeof(RectMsg)) { RectMsg q; memcpy(&q, c->lpData, sizeof q); GUID z = {}; TIcon* t = findIcon(h32(q.hWnd), q.uID, IsEqualGUID(q.guid, z) ? 0 : &q.guid); if (t && t->at.right > t->at.left) return q.msg == 1 ? MAKELRESULT(t->at.left, t->at.top) : MAKELRESULT(t->at.right - t->at.left, t->at.bottom - t->at.top); }
         return r;

@@ -26,6 +26,9 @@ public static class U {
   public static int[] Work() { RC r; SystemParametersInfo(0x30, 0, out r, 0); return new int[] { r.L, r.T, r.R, r.B }; }
   public static string Front() { var b = new StringBuilder(200); GetClassName(GetForegroundWindow(), b, 200); return b.ToString(); }
   public static IntPtr Tray(uint pid) { IntPtr h = IntPtr.Zero; while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_TrayWnd", null)) != IntPtr.Zero) { uint p; GetWindowThreadProcessId(h, out p); if (p == pid) return h; } return IntPtr.Zero; }
+  [DllImport("user32.dll", EntryPoint="CreateWindowExW", CharSet=CharSet.Unicode)] static extern IntPtr Mk(uint x, string c, string t, uint s, int a, int b, int w, int h, IntPtr p, IntPtr m, IntPtr i, IntPtr l);
+  [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr h);
+  public static string Obcy() { IntPtr h = Mk(0x80, "STATIC", "obcy pasek", 0x80000000, 0, 0, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero); var d = new ABD(); d.cb = Marshal.SizeOf(typeof(ABD)); d.h = h; d.m = 0x500; var a = SHAppBarMessage(0, ref d); d.e = 0; d.r = new RC { L = 0, T = 0, R = 90, B = 768 }; var q = SHAppBarMessage(3, ref d); System.Threading.Thread.Sleep(700); var w = Work(); SHAppBarMessage(1, ref d); DestroyWindow(h); System.Threading.Thread.Sleep(700); return a + " " + q + " " + w[0] + " " + Work()[0]; }
   static void Btn(int x, int y, uint a, uint b) { SetCursorPos(x, y); System.Threading.Thread.Sleep(250); mouse_event(1,1,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(150); mouse_event(a,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(b,0,0,0,UIntPtr.Zero); }
   public static void Click(int x, int y) { Btn(x, y, 2, 4); } public static void RClick(int x, int y) { Btn(x, y, 8, 16); }
 }
@@ -48,7 +51,7 @@ function Quit { Start-Process $exe '/exit' -Wait; Start-Sleep 1 }
 function Run($a = '') { Start-Process $exe "/lang=pl /test /background $a"; Wait 12 { BarOn } | Out-Null; Start-Sleep 3 }
 $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 Write-Host (Get-CimInstance Win32_OperatingSystem).Caption (Get-CimInstance Win32_OperatingSystem).Version "$($scr.Width)x$($scr.Height)"
-$state0 = [U]::TrayState(); $work0 = [U]::Work(); Write-Host "pasek Windows: stan $state0, miejsce $($work0 -join ',')"; Shot '00-przed'
+Write-Host "obcy pasek bez nas: $([U]::Obcy())"; $state0 = [U]::TrayState(); $work0 = [U]::Work(); Write-Host "pasek Windows: stan $state0, miejsce $($work0 -join ',')"; Shot '00-przed'
 
 $p = Start-Process $Setup '/LANG=1045' -PassThru; Start-Sleep 5; Shot '01-instalator'; Stop-Process $p -Force; Start-Sleep 1
 Start-Process $Setup '/S' -Wait; Check 'po cichej instalacji pasek dziala' (Wait 15 { BarOn }); Start-Sleep 3; Shot '02-pierwszy-start'
@@ -58,6 +61,7 @@ $p = Start-Process $exe "/selftest `"$PWD\$Out\selftest.txt`"" -PassThru -Wait; 
 
 Run; Shot '03-pasek'; $r = [U]::Rect((Bar)); $w = [U]::Work(); Check "pasek na dole calego ekranu ($($r -join ','))" ($r[0] -eq 0 -and $r[2] -eq $scr.Width -and $r[3] -eq $scr.Height); Check "okna koncza sie na pasku ($($w -join ','))" ($w[3] -eq $r[1])
 Get-Content "$env:APPDATA\Paker\Taskbar\uklad.txt" -Encoding UTF8 | Write-Host
+$ob = [U]::Obcy(); Write-Host "obcy pasek: $ob"; Get-Content "$env:APPDATA\Paker\Taskbar\zgloszenia.txt" -ErrorAction SilentlyContinue | Write-Host; Check 'inny program moze przykleic sie do krawedzi' ($ob -eq '1 1 90 0')
 # okna
 Start-Process charmap; Check 'nowe okno na pasku' (Wait 8 { (Item 2 'charmap').N -eq '1' }); $c = (Get-Process charmap).MainWindowHandle; Start-Sleep 1; Shot '04-okno'
 $i = Item 2 'charmap'; [U]::Click($i.X, $i.Y); Check 'klikniecie zwija okno' (Wait 4 { [U]::IsIconic($c) }); [U]::Click($i.X, $i.Y); Check 'klikniecie przywraca okno' (Wait 4 { -not [U]::IsIconic($c) -and [U]::GetForegroundWindow() -eq $c })

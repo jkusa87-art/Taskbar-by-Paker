@@ -106,14 +106,18 @@ static ws barSig() { // rysujemy tylko wtedy, gdy cos widocznego sie zmienilo
     Media m = media(); SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); return timeText() + shortDate() + m.title + m.artist + std::to_wstring(m.on * 2 + m.play) + L"|" + std::to_wstring(has(W_HW) ? max((int)g_cpu, (int)g_ram) : 0) + L"|" + std::to_wstring(g_vol) + L"," + std::to_wstring(g_mut) + L"," + std::to_wstring(g_net) + L"," + std::to_wstring(p.BatteryLifePercent) + L"," + std::to_wstring(p.ACLineStatus) + L"," + std::to_wstring(GetTickCount64() < g_volUntil);
 }
 static void barMaybe() { static ws was; ws s = barSig(); if (s != was) { was = s; barDraw(); } }
+static UINT_PTR direct(DWORD msg, APPBARDATA& a) { // na chwile oddaje pierwszenstwo prawdziwemu oknu paska, zeby zgloszenie trafilo prosto do Eksploratora
+    if (g_host) SetWindowPos(g_host, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    UINT_PTR r = SHAppBarMessage(msg, &a); if (g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); return r;
+}
 static void place() { // miejsce na ekranie; okna zmaksymalizowane koncza sie na pasku
     POINT z = {}; MONITORINFO mi = { sizeof mi }; HMONITOR m = MonitorFromPoint(z, MONITOR_DEFAULTTOPRIMARY); GetMonitorInfoW(m, &mi); g_mon = mi.rcMonitor; SetWindowPos(g_bar.h, 0, g_mon.left, g_mon.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); UINT d = GetDpiForWindow(g_bar.h); g_k = (d ? d : 96) / 96.;
-    APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; a.uCallbackMessage = WM_BARCB; SHAppBarMessage(ABM_NEW, &a); // po restarcie Eksploratora trzeba zglosic sie od nowa; powtorne zgloszenie nic nie zmienia
+    APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; a.uCallbackMessage = WM_BARCB; direct(ABM_NEW, a); // po restarcie Eksploratora trzeba zglosic sie od nowa; powtorne zgloszenie nic nie zmienia
     int h = (int)(BH() * g_k + .5); a.uEdge = g_s.top ? ABE_TOP : ABE_BOTTOM; a.rc = g_mon; if (g_s.top) a.rc.bottom = a.rc.top + h; else a.rc.top = a.rc.bottom - h;
-    SHAppBarMessage(ABM_SETPOS, &a); barDraw(); GetMonitorInfoW(m, &mi); g_work = g_mon; if (g_s.top) g_work.top += h; else g_work.bottom -= h;
+    direct(ABM_SETPOS, a); barDraw(); GetMonitorInfoW(m, &mi); g_work = g_mon; if (g_s.top) g_work.top += h; else g_work.bottom -= h;
 }
 static void workCheck() { // Windows zwalnia miejsce po swoim pasku z opoznieniem
-    static int tries = 0; MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(POINT{ g_mon.left + 1, g_mon.top + 1 }, MONITOR_DEFAULTTOPRIMARY), &mi); bool ok = g_s.top ? mi.rcWork.top == g_work.top : mi.rcWork.bottom == g_work.bottom; if (ok) { tries = 0; return; } if (tries++ > 5 && tries % 10) return; if (tries > 1) { APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; SHAppBarMessage(ABM_REMOVE, &a); } place(); // ponowne zgloszenie wymusza przeliczenie miejsca
+    static int tries = 0; MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(POINT{ g_mon.left + 1, g_mon.top + 1 }, MONITOR_DEFAULTTOPRIMARY), &mi); bool ok = g_s.top ? mi.rcWork.top == g_work.top : mi.rcWork.bottom == g_work.bottom; if (ok) { tries = 0; return; } if (tries++ > 5 && tries % 10) return; if (tries > 1) { APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; direct(ABM_REMOVE, a); } place(); // ponowne zgloszenie wymusza przeliczenie miejsca
 }
 static bool fullScreen() {
     HWND f = GetForegroundWindow(); if (!f || MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(g_bar.h, MONITOR_DEFAULTTOPRIMARY)) return false;
@@ -393,13 +397,13 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SETTINGCHANGE: if (l && !lstrcmpW((LPCWSTR)l, L"ImmersiveColorSet")) { setTheme(); menuTheme(); barDraw(); panelDraw(); } return 0;
     case WM_QUERYENDSESSION: return TRUE; case WM_ENDSESSION: if (w) { saveCfg(); restoreTaskbar(); } return 0;
     case WM_DESTROY: {
-        KillTimer(h, 1); if (g_showHook) UnhookWinEvent(g_showHook); g_showHook = 0; APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; SHAppBarMessage(ABM_REMOVE, &a); ShowWindow(g_bar.h, SW_HIDE); restoreTaskbar(); if (g_host) DestroyWindow(g_host); saveCfg(); PostQuitMessage(0); return 0; }
+        KillTimer(h, 1); if (g_showHook) UnhookWinEvent(g_showHook); g_showHook = 0; APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; direct(ABM_REMOVE, a); ShowWindow(g_bar.h, SW_HIDE); restoreTaskbar(); if (g_host) DestroyWindow(g_host); saveCfg(); PostQuitMessage(0); return 0; }
     } return DefWindowProcW(h, m, w, l);
 }
 #include "test.h"
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false; int cmd = 0, force = 0; ws test, shots;
-    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/guard" && i + 1 < ac) return guard((DWORD)_wtoi(av[i + 1])); if (a == L"/background") bg = true; if (a == L"/settings") cmd = 1; if (a == L"/exit") cmd = 2; if (a == L"/restore") { restoreTaskbar(); return 0; } if (a == L"/day") cmd = 3; if (a == L"/quick") cmd = 4; if (a == L"/hw") cmd = 5; if (a == L"/tray") cmd = 6; if (a == L"/test") g_test = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) test = av[i + 1]; if (a == L"/render" && i + 1 < ac) shots = av[i + 1]; }
+    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/guard" && i + 1 < ac) return guard((DWORD)_wtoi(av[i + 1])); if (a == L"/background") bg = true; if (a == L"/settings") cmd = 1; if (a == L"/exit") cmd = 2; if (a == L"/restore") { restoreTaskbar(); return 0; } if (a == L"/day") cmd = 3; if (a == L"/quick") cmd = 4; if (a == L"/hw") cmd = 5; if (a == L"/tray") cmd = 6; if (a == L"/test") g_test = g_hostLog = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) test = av[i + 1]; if (a == L"/render" && i + 1 < ac) shots = av[i + 1]; }
     GdiplusStartupInput gi; ULONG_PTR gt; GdiplusStartup(&gt, &gi, 0); CoInitializeEx(0, COINIT_APARTMENTTHREADED); g_lang = force ? force - 1 : sysLang();
     if (!test.empty()) return selftest(test);
     if (!shots.empty()) return render(shots);
