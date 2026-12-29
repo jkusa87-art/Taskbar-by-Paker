@@ -1,3 +1,9 @@
+## 0.1.1 (wersja testowa)
+
+- Menu Start by Paker otwiera się znowu przy pasku, a nie u góry ekranu
+
+Start Menu by Paker opens next to the bar again, not at the top of the screen.
+
 ## 0.1.0 (wersja testowa)
 
 Pierwsza wersja paska zadań by Paker dla Windows 10 i 11.

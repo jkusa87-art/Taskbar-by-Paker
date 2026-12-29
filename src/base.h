@@ -39,7 +39,7 @@ using std::max; using std::min;
 #include "paker-wersja.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.1.0"
+#define VER L"0.1.1"
 
 // ---------- jezyki ----------
 enum { L_PL, L_EN, NLANG = 14 };

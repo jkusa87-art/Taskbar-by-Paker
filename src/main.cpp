@@ -110,11 +110,15 @@ static UINT_PTR direct(DWORD msg, APPBARDATA& a) { // na chwile oddaje pierwszen
     if (g_host) SetWindowPos(g_host, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     UINT_PTR r = SHAppBarMessage(msg, &a); if (g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); return r;
 }
+static void hostPlace() { // inne programy pytaja okno Shell_TrayWnd, gdzie lezy pasek (np. Menu Start by Paker); ukryte okno ma wiec miejsce naszego paska
+    if (!g_host) return;
+    int h = (int)(BH() * g_k + .5); SetWindowPos(g_host, HWND_TOPMOST, g_mon.left, g_s.top ? g_mon.top : g_mon.bottom - h, g_mon.right - g_mon.left, h, SWP_NOACTIVATE);
+}
 static void place() { // miejsce na ekranie; okna zmaksymalizowane koncza sie na pasku
     POINT z = {}; MONITORINFO mi = { sizeof mi }; HMONITOR m = MonitorFromPoint(z, MONITOR_DEFAULTTOPRIMARY); GetMonitorInfoW(m, &mi); g_mon = mi.rcMonitor; SetWindowPos(g_bar.h, 0, g_mon.left, g_mon.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); UINT d = GetDpiForWindow(g_bar.h); g_k = (d ? d : 96) / 96.;
     APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; a.uCallbackMessage = WM_BARCB; direct(ABM_NEW, a); // po restarcie Eksploratora trzeba zglosic sie od nowa; powtorne zgloszenie nic nie zmienia
     int h = (int)(BH() * g_k + .5); a.uEdge = g_s.top ? ABE_TOP : ABE_BOTTOM; a.rc = g_mon; if (g_s.top) a.rc.bottom = a.rc.top + h; else a.rc.top = a.rc.bottom - h;
-    direct(ABM_SETPOS, a); barDraw(); GetMonitorInfoW(m, &mi); g_work = g_mon; if (g_s.top) g_work.top += h; else g_work.bottom -= h;
+    direct(ABM_SETPOS, a); hostPlace(); barDraw(); GetMonitorInfoW(m, &mi); g_work = g_mon; if (g_s.top) g_work.top += h; else g_work.bottom -= h;
 }
 static void workCheck() { // Windows zwalnia miejsce po swoim pasku z opoznieniem
     static int tries = 0; MONITORINFO mi = { sizeof mi }; GetMonitorInfoW(MonitorFromPoint(POINT{ g_mon.left + 1, g_mon.top + 1 }, MONITOR_DEFAULTTOPRIMARY), &mi); bool ok = g_s.top ? mi.rcWork.top == g_work.top : mi.rcWork.bottom == g_work.bottom; if (ok) { tries = 0; return; } if (tries++ > 5 && tries % 10) return; if (tries > 1) { APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; direct(ABM_REMOVE, a); } place(); // ponowne zgloszenie wymusza przeliczenie miejsca
@@ -414,7 +418,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); g_shellMsg = RegisterWindowMessageW(L"SHELLHOOK"); g_sysEv = CreateEventW(0, 0, 0, 0); const DWORD EX = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED;
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerTaskbarMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_bar.h = CreateWindowExW(EX | WS_EX_NOACTIVATE, L"PakerTaskbarBar", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); g_pan.h = CreateWindowExW(EX, L"PakerTaskbarPanel", APPNAME, WS_POPUP, 0, 0, 10, 10, g_bar.h, 0, hi, 0); g_tip.h = CreateWindowExW(EX | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, L"PakerTaskbarTip", L"", WS_POPUP, 0, 0, 10, 10, g_bar.h, 0, hi, 0);
     std::thread(iconWorker).detach(); std::thread(sysWorker).detach(); rescan(); startGuard(); regDw(MYKEY, L"Active", 0); hideTaskbar(); place(); ShowWindow(g_bar.h, SW_SHOWNA);
-    g_host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"Shell_TrayWnd", L"", WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); ChangeWindowMessageFilterEx(g_host, WM_COPYDATA, MSGFLT_ALLOW, 0); SendNotifyMessageW(HWND_BROADCAST, g_tbCreated, 0, 0); // programy zglosza swoje ikony jeszcze raz
+    g_host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"Shell_TrayWnd", L"", WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); hostPlace(); ChangeWindowMessageFilterEx(g_host, WM_COPYDATA, MSGFLT_ALLOW, 0); SendNotifyMessageW(HWND_BROADCAST, g_tbCreated, 0, 0); // programy zglosza swoje ikony jeszcze raz
     RegisterShellHookWindow(g_main); g_ev[0] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, onWin, 0, 0, WINEVENT_OUTOFCONTEXT); g_ev[1] = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, 0, onWin, 0, 0, WINEVENT_OUTOFCONTEXT); static HWINEVENTHOOK ck = SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, 0, onWin, 0, 0, WINEVENT_OUTOFCONTEXT); (void)ck;
     SetTimer(g_main, 1, 1000, 0); if (has(W_WEA)) loadWeather(false); if (cmd > 2) PostMessageW(g_main, WM_REMOTE, cmd, 0); else if (cmd == 1 || (first && !bg)) PostMessageW(g_main, WM_REMOTE, 1, 0); { static ws nm = APPNAME; ws v = VER; paker_wersja::check(nm.c_str(), "taskbar", u8(v).c_str(), [] { return LCODE[g_lang]; }, true); }
     MSG q; while (GetMessageW(&q, 0, 0, 0) > 0) { TranslateMessage(&q); DispatchMessageW(&q); }
