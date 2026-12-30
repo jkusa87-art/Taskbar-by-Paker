@@ -8,6 +8,7 @@
   <a href="https://github.com/jkusa87-art/Taskbar-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Taskbar-by-Paker/total?label=downloads&style=for-the-badge" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-Windows-blue?style=for-the-badge" alt="Windows">
   <a href="https://pakersoft.com/?app=taskbar"><img src="https://img.shields.io/badge/website-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
+  <a href="https://pakersoft.com/pomoc/?app=taskbar&lang=en"><img src="https://img.shields.io/badge/guide-how%20it%20works-7c3aed?style=for-the-badge" alt="Guide: how it works"></a>
 </p>
 
 # Taskbar by Paker
@@ -29,6 +30,16 @@ Windows may show a SmartScreen warning because the files have no paid digital si
 If the message clearly says it is a virus, do not install the program and write to us. **[Got a warning or a problem? Look here](https://pakersoft.com/ostrzezenie/?lang=en)**.
 
 Install and update every program with one click in **[Paker App Manager](https://github.com/jkusa87-art/Paker-Menedzer)**.
+
+## 🎬 How it works
+
+Short animated step-by-step guides to watch or read: **[see them all](https://pakersoft.com/pomoc/?app=taskbar&lang=en)**.
+
+- [Programs and windows](https://pakersoft.com/pomoc/?app=taskbar&lang=en&g=0)
+- [Your day](https://pakersoft.com/pomoc/?app=taskbar&lang=en&g=1)
+- [Quick settings](https://pakersoft.com/pomoc/?app=taskbar&lang=en&g=2)
+- [Themes and characters](https://pakersoft.com/pomoc/?app=taskbar&lang=en&g=3)
+- [Return to the Windows taskbar](https://pakersoft.com/pomoc/?app=taskbar&lang=en&g=4)
 
 ## 💬 Feedback and ideas
 

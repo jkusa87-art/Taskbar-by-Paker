@@ -8,6 +8,7 @@
   <a href="https://github.com/jkusa87-art/Taskbar-by-Paker/releases"><img src="https://img.shields.io/github/downloads/jkusa87-art/Taskbar-by-Paker/total?label=pobrania&style=for-the-badge" alt="Liczba pobrań"></a>
   <img src="https://img.shields.io/badge/działa%20na-Windows-blue?style=for-the-badge" alt="Windows">
   <a href="https://pakersoft.com/?app=taskbar"><img src="https://img.shields.io/badge/strona-pakersoft.com-c2410c?style=for-the-badge" alt="pakersoft.com"></a>
+  <a href="https://pakersoft.com/pomoc/?app=taskbar&lang=pl"><img src="https://img.shields.io/badge/instrukcja-jak%20to%20działa-7c3aed?style=for-the-badge" alt="Instrukcja: jak to działa"></a>
 </p>
 
 # Pasek Zadań by Paker
@@ -29,6 +30,16 @@ Windows może pokazać ostrzeżenie SmartScreen, bo pliki nie mają płatnego po
 Jeśli komunikat mówi wprost o wirusie, nie instaluj programu i napisz do nas. **[Masz ostrzeżenie albo problem? Zajrzyj tutaj](https://pakersoft.com/ostrzezenie/)**.
 
 Wszystkie programy zainstalujesz i zaktualizujesz jednym kliknięciem w **[Menedżerze Paker](https://github.com/jkusa87-art/Paker-Menedzer)**.
+
+## 🎬 Jak to działa
+
+Krótkie animowane instrukcje krok po kroku, do obejrzenia albo przeczytania: **[zobacz wszystkie](https://pakersoft.com/pomoc/?app=taskbar&lang=pl)**.
+
+- [Programy i okna](https://pakersoft.com/pomoc/?app=taskbar&lang=pl&g=0)
+- [Twój dzień](https://pakersoft.com/pomoc/?app=taskbar&lang=pl&g=1)
+- [Szybkie ustawienia](https://pakersoft.com/pomoc/?app=taskbar&lang=pl&g=2)
+- [Motywy i postacie](https://pakersoft.com/pomoc/?app=taskbar&lang=pl&g=3)
+- [Wróć do paska Windows](https://pakersoft.com/pomoc/?app=taskbar&lang=pl&g=4)
 
 ## 💬 Uwagi i pomysły
 

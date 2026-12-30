@@ -1,3 +1,10 @@
+## 0.5.0 (wersja testowa)
+
+- instrukcja „Jak to działa”: krótkie animacje krok po kroku w 14 językach, do obejrzenia albo przeczytania
+- otwiera ją przycisk w ustawieniach (zakładka „Ustawienia”) i menu pod prawym przyciskiem na pasku
+
+New “How it works” guide: short step-by-step animations in 14 languages. Open it from the settings or from the bar’s right-click menu.
+
 ## 0.4.0 (wersja testowa)
 
 - widżety w panelu dnia: notatka, minutnik i stan sprzętu
