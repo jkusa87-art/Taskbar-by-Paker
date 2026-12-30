@@ -6,9 +6,10 @@
 static Layer g_bar, g_pan, g_tip, g_her; static double g_k = 1; static RECT g_mon, g_work; static UINT g_tbCreated; static bool g_full; static HMODULE g_ux;
 static double BH() { return g_s.style == ST_ISL ? 60 : 50; }
 static bool has(int w) { return (g_s.show & w) != 0; }
-static ws timeText() { wchar_t b[64] = L""; GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, 0, 0, b, 64); return b; }
-static ws dateText(const wchar_t* f, SYSTEMTIME* t = 0) { wchar_t b[96] = L""; GetDateFormatEx(u16(LCODE[g_lang]).c_str(), 0, t, f, b, 96, 0); return b; }
-static ws shortDate() { wchar_t b[64] = L""; GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, 0, 0, b, 64, 0); return b; }
+static const wchar_t* g_loc = LOCALE_NAME_USER_DEFAULT; static SYSTEMTIME* g_now; // inne niz domyslne tylko na obrazach do instrukcji
+static ws timeText() { wchar_t b[64] = L""; GetTimeFormatEx(g_loc, TIME_NOSECONDS, g_now, 0, b, 64); return b; }
+static ws dateText(const wchar_t* f, SYSTEMTIME* t = 0) { wchar_t b[96] = L""; GetDateFormatEx(u16(LCODE[g_lang]).c_str(), 0, t ? t : g_now, f, b, 96, 0); return b; }
+static ws shortDate() { wchar_t b[64] = L""; GetDateFormatEx(g_loc, DATE_SHORTDATE, g_now, 0, b, 64, 0); return b; }
 static ws cap(ws s) { if (!s.empty()) CharUpperBuffW(&s[0], 1); return s; }
 static ws dayText() { return g_lang == 13 ? dateText(L"M月d日 dddd") : cap(dateText(L"dddd, d MMMM")); }
 static void sendKeys(std::initializer_list<WORD> k) { std::vector<INPUT> v; auto add = [&](WORD c, DWORD f) { INPUT i = {}; i.type = INPUT_KEYBOARD; i.ki.wVk = c; i.ki.dwFlags = f | (c == VK_LWIN ? KEYEVENTF_EXTENDEDKEY : 0); v.push_back(i); }; for (WORD c : k) add(c, 0); for (auto i = k.end(); i != k.begin();) add(*--i, KEYEVENTF_KEYUP); SendInput((UINT)v.size(), v.data(), sizeof(INPUT)); }
@@ -235,7 +236,7 @@ static void tipShow() {
 }
 
 // ==================== panele ====================
-enum { A_NONE, A_CLOSE, A_BELL, A_PREV, A_PLAY, A_NEXT, A_CITY, A_CITYX, A_MON, A_WIFI, A_BT, A_DARK, A_NIGHT, A_SHOT, A_WINSET, A_MUTE, A_VOL, A_BRI, A_LOCK, A_SETTINGS, A_TASKMGR, A_TRAY, A_TAB, A_STYLE, A_POS, A_COLOR, A_SHOW, A_AUTO, A_EXIT, A_THEME, A_LANG, A_AD, A_MAIL, A_OK, A_SITE, A_HERO, A_SKIN, A_NOTE, A_TLESS, A_TMORE, A_TSTART, A_TPAUSE, A_TSTOP, A_HWOPEN };
+enum { A_NONE, A_CLOSE, A_BELL, A_PREV, A_PLAY, A_NEXT, A_CITY, A_CITYX, A_MON, A_WIFI, A_BT, A_DARK, A_NIGHT, A_SHOT, A_WINSET, A_MUTE, A_VOL, A_BRI, A_LOCK, A_SETTINGS, A_TASKMGR, A_TRAY, A_TAB, A_STYLE, A_POS, A_COLOR, A_SHOW, A_AUTO, A_EXIT, A_THEME, A_LANG, A_AD, A_MAIL, A_OK, A_SITE, A_HERO, A_SKIN, A_NOTE, A_TLESS, A_TMORE, A_TSTART, A_TPAUSE, A_TSTOP, A_HWOPEN, A_HELP };
 struct Zone { double x, y, w, h; int act, arg; }; static std::vector<Zone> g_z; static int g_zhot = -1, g_zfoc = -1, g_zdrag = -1, g_tab = 1, g_month; static double g_pk = 1, g_ph; static int g_px, g_py, g_ax; static bool g_city, g_keys; static ws g_buf;
 static Bitmap* g_back; static RECT g_backAt; static ULONGLONG g_closedAt; static int g_closedP, g_anim;
 struct Ad { std::string id; ws title[NLANG]; std::string icon; }; struct AdRes { Ad ad; Bitmap* pic = 0; }; static AdRes g_ad; static bool g_adBusy;
@@ -306,7 +307,7 @@ static double paintDay(UI& u) {
         double c5 = (cw - 20) / 5; for (size_t i = 0; i < a.h.size(); i++) { double z = x + 10 + i * c5; wchar_t b[16]; swprintf(b, 16, L"%d:00", a.h[i].hour); q.text(b, z, y + 80, c5, 18, 12, g_t.dim, false, 1); q.icon(weaIcon(a.h[i].code, a.h[i].day), z + c5 / 2 - 11, y + 102, 22, g_t.ink); q.text(deg(a.h[i].t), z, y + 130, c5, 20, 14, g_t.ink, true, 1); }
         cityField(u, x + 14, y + h - 54, cw - 28);
     }
-    double kx = x + cw + 10; u.tile(kx, y, cw, h); SYSTEMTIME n; GetLocalTime(&n); int mo = n.wYear * 12 + n.wMonth - 1 + g_month, Y = mo / 12, M = mo % 12 + 1; SYSTEMTIME f = {}; f.wYear = (WORD)Y; f.wMonth = (WORD)M; f.wDay = 1; FILETIME ft; SystemTimeToFileTime(&f, &ft); FileTimeToSystemTime(&ft, &f); wchar_t fd[4] = L"0"; GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IFIRSTDAYOFWEEK, fd, 4); int st = (_wtoi(fd) + 1) % 7, off = (f.wDayOfWeek - st + 7) % 7; static const int DM[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }; int days = DM[M - 1] + (M == 2 && (Y % 4 == 0 && (Y % 100 || Y % 400 == 0)));
+    double kx = x + cw + 10; u.tile(kx, y, cw, h); SYSTEMTIME n; GetLocalTime(&n); if (g_now) n = *g_now; int mo = n.wYear * 12 + n.wMonth - 1 + g_month, Y = mo / 12, M = mo % 12 + 1; SYSTEMTIME f = {}; f.wYear = (WORD)Y; f.wMonth = (WORD)M; f.wDay = 1; FILETIME ft; SystemTimeToFileTime(&f, &ft); FileTimeToSystemTime(&ft, &f); wchar_t fd[4] = L"0"; GetLocaleInfoEx(g_loc, LOCALE_IFIRSTDAYOFWEEK, fd, 4); int st = (_wtoi(fd) + 1) % 7, off = (f.wDayOfWeek - st + 7) % 7; static const int DM[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }; int days = DM[M - 1] + (M == 2 && (Y % 4 == 0 && (Y % 100 || Y % 400 == 0)));
     q.text(cap(dateText(g_lang == 13 ? L"yyyy年M月" : L"MMMM yyyy", &f)), kx + 16, y + 8, 200, 32, 15, g_t.ink, true); u.round(I_LEFT, kx + cw - 78, y + 8, 32, A_MON, -1, false); u.round(I_RIGHT, kx + cw - 42, y + 8, 32, A_MON, 1, false); double c7 = (cw - 20) / 7;
     for (int i = 0; i < 7; i++) { wchar_t b[24] = L""; GetLocaleInfoEx(u16(LCODE[g_lang]).c_str(), LOCALE_SSHORTESTDAYNAME1 + (i + st + 6) % 7, b, 24); q.text(b, kx + 10 + i * c7, y + 44, c7, 20, 12, g_t.dim, false, 1); }
     for (int i = 0; i < days; i++) { int p = i + off; double cx = kx + 10 + p % 7 * c7, cy = y + 66 + p / 7 * 27; bool td = !g_month && i + 1 == n.wDay; if (td) q.rr(cx + c7 / 2 - 16, cy, 32, 25, 9, g_t.acc); q.text(std::to_wstring(i + 1), cx, cy, c7, 25, 13, td ? g_t.onAcc : g_t.ink, td, 1); }
@@ -319,7 +320,7 @@ static double paintQuick(UI& u) {
     y += 216; if (g_vol >= 0) { u.slider(volIcon(), x, y, 344, A_VOL, g_vol, A_MUTE); y += 58; } if (g_bri >= 0) { u.slider(I_SUN, x, y, 344, A_BRI, g_bri, 0); y += 58; }
     u.btn(T(L"Zablokuj"), x, y, 167, 42, A_LOCK, 0, false, I_LOCK); u.btn(T(L"Wygląd paska"), x + 177, y, 167, 42, A_SETTINGS, 0, false, I_GEAR); return y + 42 + 14;
 }
-static ws gb(double v) { wchar_t b[32]; swprintf(b, 32, v < 100 ? L"%.1f" : L"%.0f", v); ws s = b; wchar_t d[4] = L"."; GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SDECIMAL, d, 4); size_t p = s.find(L'.'); if (p != ws::npos) s.replace(p, 1, d); return s; }
+static ws gb(double v) { wchar_t b[32]; swprintf(b, 32, v < 100 ? L"%.1f" : L"%.0f", v); ws s = b; wchar_t d[4] = L"."; GetLocaleInfoEx(g_loc, LOCALE_SDECIMAL, d, 4); size_t p = s.find(L'.'); if (p != ws::npos) s.replace(p, 1, d); return s; }
 static double paintHw(UI& u) {
     G& q = u.q; double x = 14, y = 14, w = 344; q.text(T(L"Stan sprzętu"), x + 4, y, w, 30, 18, g_t.ink, true); y += 38; auto row = [&](const ws& n, const ws& v, double p) { double h = p < 0 ? 44 : 58; u.tile(x, y, w, h); double vw = q.tw(v, 14); q.text(n, x + 14, y + 10, w - 36 - vw, 22, 14.5, g_t.ink, true); q.text(v, x + 14, y + 10, w - 28, 22, 14, g_t.dim, false, 2); if (p >= 0) u.bar(x + 14, y + 40, w - 28, p); y += h + 8; };
     row(T(L"Procesor"), std::to_wstring(g_cpu) + L"%", g_cpu / 100.); row(T(L"Pamięć"), gb(g_ramUsed) + L" / " + gb(g_ramAll) + L" GB", g_ram / 100.);
@@ -352,7 +353,7 @@ static double paintSet(UI& u) {
         u.btn(T(L"Uruchamiaj z Windows"), x, y, 255, 42, A_AUTO, 0, autostart(), autostart() ? I_CHECK : 0); u.btn(T(L"Wróć do paska Windows"), x + 265, y, 255, 42, A_EXIT, 0, false); y += 52; q.text(T(L"Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows."), x + 2, y, w, 20, q.fit(T(L"Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows."), w - 4, 13, false), g_t.dim); y += 32;
     } else {
         lab(T(L"Tryb")); const wchar_t* th[] = { T(L"System"), T(L"Jasny"), T(L"Ciemny") }; const char* ti[] = { I_HALF, I_SUN, I_MOON }; for (int i = 0; i < 3; i++) u.btn(th[i], x + i * 176.6, y, 166.6, 42, A_THEME, i, g_s.theme == i, ti[i]); y += 54; lab(T(L"Język"));
-        for (int i = 0; i <= NLANG; i++) { double X = x + i % 3 * 176.6, Y = y + i / 3 * 50, W = 166.6; bool on = g_s.lang == i, hot = u.zone(X, Y, W, 42, A_LANG, i); q.rr(X, Y, W, 42, 12, on ? g_t.acc : g_t.tile); if (!on && g_s.style == ST_LITE) q.ring(X, Y, W, 42, 12, g_t.line); if (hot) q.rr(X, Y, W, 42, 12, on ? argb(36, 255, 255, 255) : g_t.hov); u.focus(X, Y, W, 42, 12); Color c = on ? g_t.onAcc : g_t.ink; if (i) { if (Bitmap* b = resBmp(2)) q.g.DrawImage(b, RectF((REAL)X + 11, (REAL)Y + 10, 22, 22), (REAL)(i - 1) * 64, 0, 64, 64, UnitPixel); } else q.icon(I_GLOBE, X + 11, Y + 10, 22, c); ws s = i ? LNAME[i - 1] : T(L"Język systemu"); q.text(s, X + 42, Y, W - 48, 42, q.fit(s, W - 50, 14, true), c, true); } y += 260;
+        for (int i = 0; i <= NLANG; i++) { double X = x + i % 3 * 176.6, Y = y + i / 3 * 50, W = 166.6; bool on = g_s.lang == i, hot = u.zone(X, Y, W, 42, A_LANG, i); q.rr(X, Y, W, 42, 12, on ? g_t.acc : g_t.tile); if (!on && g_s.style == ST_LITE) q.ring(X, Y, W, 42, 12, g_t.line); if (hot) q.rr(X, Y, W, 42, 12, on ? argb(36, 255, 255, 255) : g_t.hov); u.focus(X, Y, W, 42, 12); Color c = on ? g_t.onAcc : g_t.ink; if (i) { if (Bitmap* b = resBmp(2)) q.g.DrawImage(b, RectF((REAL)X + 11, (REAL)Y + 10, 22, 22), (REAL)(i - 1) * 64, 0, 64, 64, UnitPixel); } else q.icon(I_GLOBE, X + 11, Y + 10, 22, c); ws s = i ? LNAME[i - 1] : T(L"Język systemu"); q.text(s, X + 42, Y, W - 48, 42, q.fit(s, W - 50, 14, true), c, true); } y += 254; u.btn(T(L"Jak to działa"), x, y, w, 42, A_HELP, 0, false, I_HELP); y += 56;
     }
     u.btn(T(L"OK"), x + w - 150, y, 150, 42, A_OK, 0, true); u.btn(L"pakersoft.com", x, y, 170, 42, A_SITE, 0, false, I_GLOBE); y += 56; double H = 54; q.rr(0, y, 560, H, 0, g_t.hov); // dolny pasek jak w kazdym programie Paker
     if (!g_ad.ad.id.empty()) { ws t = g_ad.ad.title[g_lang], z = T(L"Zobacz na PakerSoft.com"); double bw = min(230., q.tw(z, 13, true) + 28); if (g_ad.pic) q.img(g_ad.pic, x, y + 9, 36); q.text(t, x + 46, y, w - bw - 110, H, q.fit(t, w - bw - 112, 14, true), g_t.ink, true); u.btn(z, x + w - bw - 50, y + 9, bw, 36, A_AD, 0, true, 0, 13); } else q.text(L"PakerSoft.com", x, y, 300, H, 14, g_t.dim, true);
@@ -449,7 +450,7 @@ static void act(const Zone& z) {
     case A_TAB: g_tab = z.arg; break; case A_STYLE: g_s.style = z.arg; saveCfg(); restyle(); return; case A_POS: g_s.top = z.arg; saveCfg(); restyle(); return; case A_COLOR: g_s.own = z.arg == 5; if (z.arg < 5) g_s.color = z.arg; saveCfg(); setTheme(); barDraw(); break; case A_SKIN: { bool h = skinSet(z.arg); saveCfg(); setTheme(); barDraw(); if (h) heroPlay(2); break; } case A_SHOW: g_s.show ^= z.arg; saveCfg(); barDraw(); if (z.arg == W_WEA && has(W_WEA) && !g_s.city.empty()) loadWeather(false); break;
     case A_HERO: g_s.hero = z.arg; saveCfg(); barDraw(); if (z.arg) heroPlay(2); break; case A_AUTO: setAutostart(!autostart()); break; case A_EXIT: panelClose(); DestroyWindow(g_main); return; case A_THEME: g_s.theme = z.arg; saveCfg(); setTheme(); menuTheme(); barDraw(); break; case A_LANG: g_s.lang = z.arg; g_lang = z.arg ? z.arg - 1 : sysLang(); saveCfg(); SetWindowTextW(g_pan.h, APPNAME); SetWindowTextW(g_bar.h, APPNAME); barDraw(); break;
     case A_AD: if (!g_ad.ad.id.empty()) run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id)); break; case A_SITE: run(L"https://pakersoft.com/?app=taskbar"); break; case A_MAIL: run(ws(L"https://pakersoft.com/feedback/index.html#app=taskbar&version=" VER L"&platform=Windows&lang=") + (g_lang == L_PL ? L"pl" : L"en")); break;
-    case A_NOTE: noteOpen(z); break; case A_TLESS: case A_TMORE: g_s.tmLen = tmStep(g_s.tmLen, z.act == A_TMORE ? 1 : -1); saveCfg(); break; case A_TSTART: tmStart(); barDraw(); break; case A_TPAUSE: tmPause(); barDraw(); break; case A_TSTOP: tmStop(); barDraw(); break; case A_HWOPEN: panelOpen(P_HW, anchorOf(B_HW)); return;
+    case A_NOTE: noteOpen(z); break; case A_TLESS: case A_TMORE: g_s.tmLen = tmStep(g_s.tmLen, z.act == A_TMORE ? 1 : -1); saveCfg(); break; case A_TSTART: tmStart(); barDraw(); break; case A_TPAUSE: tmPause(); barDraw(); break; case A_TSTOP: tmStop(); barDraw(); break; case A_HELP: run(L"https://pakersoft.com/pomoc/?app=taskbar&lang=" + u16(LCODE[g_lang]) + (g_t.dark ? L"&theme=dark" : L"&theme=light")); break; case A_HWOPEN: panelOpen(P_HW, anchorOf(B_HW)); return;
     } panelDraw();
 }
 static void cityDone() { g_city = false; while (!g_buf.empty() && g_buf.back() == ' ') g_buf.pop_back(); if (g_buf != g_s.city || g_wea.st != 1) { g_s.city = g_buf; g_s.lat.clear(); g_s.lon.clear(); g_wea.st = 0; saveCfg(); loadWeather(true); } panelDraw(); barDraw(); }
@@ -495,8 +496,8 @@ static void taskMenu(size_t n, int x, bool all) { // all: prawy przycisk, z przy
 }
 static void moreMenu(int x) { HMENU m = CreatePopupMenu(); for (size_t i = g_shown; i < g_tasks.size(); i++) AppendMenuW(m, 0, 100 + i, menuText(g_tasks[i].w.empty() ? g_tasks[i].name : titleOf(g_tasks[i].w[0])).c_str()); int c = popup(m, x); if (c >= 100 && c - 100 < (int)g_tasks.size()) { auto& t = g_tasks[c - 100]; if (t.w.empty()) launch(t); else focusWin(t.w[0]); } }
 static void barMenu(int x) {
-    HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, 1, T(L"Wygląd paska")); AppendMenuW(m, 0, 2, T(L"Menedżer zadań")); AppendMenuW(m, 0, 3, T(L"Pokaż pulpit")); AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, 4, T(L"Prześlij uwagi")); AppendMenuW(m, 0, 5, T(L"Wróć do paska Windows"));
-    int c = popup(m, x); if (c == 1) openSettings(); if (c == 2) run(L"taskmgr.exe"); if (c == 3) sendKeys({ VK_LWIN, 'D' }); if (c == 4) act({ 0, 0, 0, 0, A_MAIL, 0 }); if (c == 5) DestroyWindow(g_main);
+    HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, 1, T(L"Wygląd paska")); AppendMenuW(m, 0, 2, T(L"Menedżer zadań")); AppendMenuW(m, 0, 3, T(L"Pokaż pulpit")); AppendMenuW(m, MF_SEPARATOR, 0, 0); AppendMenuW(m, 0, 6, T(L"Jak to działa")); AppendMenuW(m, 0, 4, T(L"Prześlij uwagi")); AppendMenuW(m, 0, 5, T(L"Wróć do paska Windows"));
+    int c = popup(m, x); if (c == 1) openSettings(); if (c == 2) run(L"taskmgr.exe"); if (c == 3) sendKeys({ VK_LWIN, 'D' }); if (c == 4) act({ 0, 0, 0, 0, A_MAIL, 0 }); if (c == 5) DestroyWindow(g_main); if (c == 6) act({ 0, 0, 0, 0, A_HELP, 0 });
 }
 static void clickTask(size_t n, int x, bool fresh) {
     if (n >= g_tasks.size()) return;
@@ -562,11 +563,12 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 #include "test.h"
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
-    g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false; int cmd = 0, force = 0; ws test, shots, media;
-    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/guard" && i + 1 < ac) return guard((DWORD)_wtoi(av[i + 1])); if (a == L"/background") bg = true; if (a == L"/settings") cmd = 1; if (a == L"/exit") cmd = 2; if (a == L"/restore") { restoreTaskbar(); return 0; } if (a == L"/day") cmd = 3; if (a == L"/quick") cmd = 4; if (a == L"/hw") cmd = 5; if (a == L"/tray") cmd = 6; if (a == L"/media" && i + 1 < ac) media = av[i + 1]; if (a == L"/test") g_test = g_hostLog = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) test = av[i + 1]; if (a == L"/render" && i + 1 < ac) shots = av[i + 1]; }
+    g_inst = hi; int ac; LPWSTR* av = CommandLineToArgvW(GetCommandLineW(), &ac); bool bg = false; int cmd = 0, force = 0; ws test, shots, media, guide;
+    for (int i = 1; i < ac; i++) { ws a = lower(av[i]); if (a == L"/guard" && i + 1 < ac) return guard((DWORD)_wtoi(av[i + 1])); if (a == L"/background") bg = true; if (a == L"/settings") cmd = 1; if (a == L"/exit") cmd = 2; if (a == L"/restore") { restoreTaskbar(); return 0; } if (a == L"/day") cmd = 3; if (a == L"/quick") cmd = 4; if (a == L"/hw") cmd = 5; if (a == L"/tray") cmd = 6; if (a == L"/media" && i + 1 < ac) media = av[i + 1]; if (a == L"/test") g_test = g_hostLog = true; if (a.compare(0, 6, L"/lang=") == 0) for (int j = 0; j < NLANG; j++) if (u8(a.substr(6)) == LCODE[j]) force = j + 1; if (a == L"/selftest" && i + 1 < ac) test = av[i + 1]; if (a == L"/ekrany" && i + 1 < ac) guide = av[i + 1]; if (a == L"/render" && i + 1 < ac) shots = av[i + 1]; }
     GdiplusStartupInput gi; ULONG_PTR gt; GdiplusStartup(&gt, &gi, 0); CoInitializeEx(0, COINIT_APARTMENTTHREADED); g_lang = force ? force - 1 : sysLang();
     if (!test.empty()) return selftest(test);
     if (!shots.empty()) return render(shots);
+    if (!guide.empty()) return guideShots(guide);
     if (!media.empty()) { // spis odtwarzaczy, ktore widzi Windows (do sprawdzania innych programow)
         WinRt r; std::string o; auto v = r.sessions(); for (void*& s : v) { Media m = r.info(s); o += u8(m.app) + "|" + std::to_string(r.status(s)) + "|" + u8(m.title) + "|" + u8(m.artist) + "\n"; rel(s); } writeFile(media, o); return 0;
     }

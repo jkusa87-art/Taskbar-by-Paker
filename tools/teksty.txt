@@ -99,3 +99,4 @@ Uruchom|Start|Starten|Démarrer|Iniciar|Avvia|Iniciar|Starten|Spustit|Spustiť|�
 Wznów|Resume|Fortsetzen|Reprendre|Reanudar|Riprendi|Retomar|Hervatten|Pokračovat|Pokračovať|Продовжити|Продолжить|Devam et|继续
 Zatrzymaj|Stop|Stoppen|Arrêter|Detener|Ferma|Parar|Stoppen|Zastavit|Zastaviť|Зупинити|Остановить|Durdur|停止
 Czas minął|Time’s up|Zeit abgelaufen|Temps écoulé|Tiempo cumplido|Tempo scaduto|Tempo esgotado|Tijd is om|Čas vypršel|Čas vypršal|Час вийшов|Время вышло|Süre doldu|时间到
+Jak to działa|How it works|So funktioniert es|Comment ça marche|Cómo funciona|Come funziona|Como funciona|Zo werkt het|Jak to funguje|Ako to funguje|Як це працює|Как это работает|Nasıl çalışır|使用方法
