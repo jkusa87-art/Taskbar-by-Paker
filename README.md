@@ -1,3 +1,5 @@
+> **Pasek Zadań jest teraz częścią aplikacji [Menu Start i Pasek Zadań by Paker](https://github.com/jkusa87-art/Start-Menu-by-Paker).** Tam są nowe wersje: **[pobierz najnowszą](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest/download/MenuStart-Windows.exe)**. Instalator zachowa ustawienia i przypięte programy, a sam pasek możesz mieć dalej bez menu. To repozytorium zostaje jako archiwum wersji do 0.7.0.
+
 <!-- PAKER:START -->
 <p align="center"><a href="https://pakersoft.com/?app=taskbar"><img src=".github/readme/baner-pl.png" width="100%" alt="Pasek Zadań by Paker – upiększy pasek zadań (wersja testowa)"></a></p>
 

@@ -1,3 +1,5 @@
+> **Taskbar is now part of [Start Menu and Taskbar by Paker](https://github.com/jkusa87-art/Start-Menu-by-Paker).** New versions are there: **[download the latest](https://github.com/jkusa87-art/Start-Menu-by-Paker/releases/latest/download/MenuStart-Windows.exe)**. The installer keeps your settings and pinned programs, and you can still use the taskbar without the menu. This repository stays as an archive of versions up to 0.7.0.
+
 <!-- PAKER:START -->
 <p align="center"><a href="https://pakersoft.com/?app=taskbar"><img src=".github/readme/baner-en.png" width="100%" alt="Taskbar by Paker – makes your taskbar beautiful (test version)"></a></p>
 
