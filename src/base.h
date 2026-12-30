@@ -40,7 +40,7 @@ using std::max; using std::min;
 #include "paker-wersja.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.6.0"
+#define VER L"0.7.0"
 
 // ---------- jezyki ----------
 enum { L_PL, L_EN, NLANG = 14 };
@@ -96,18 +96,20 @@ static const Skin SKIN[NSKIN] = {
     { RGB(82, 28, 56), RGB(42, 24, 66), RGB(255, 238, 226), RGB(252, 230, 240), RGB(255, 136, 98), RGB(190, 54, 66), 0 } };
 struct Settings {
     int style = ST_ISL, theme = 0, top = 0, color = 0, show = W_CAP | W_WEA | W_HW | W_TRAY | W_DATE, lang = 0, ad = 0, autoSet = 0, hero = 0, skin = 0, own = 1, alttab = 1, heroWas = 0, tmLen = 10, tmLeft = 0; long long tmEnd = 0; bool first = true, pinned = false;
+    int pan[6] = { 1000, 1000, 1000, 1000, 1000, 1000 }, locAuto = -1; // wielkosc okienek w promilach; locAuto: 1 = miasto z lokalizacji Windows, 0 = wpisane
     ws city; std::string lat, lon; std::vector<ws> pins; // przypiete: sciezka skrotu, programu albo shell:AppsFolder\...
 };
-static Settings g_s;
+static Settings g_s; static const int PANMIN = 500, PANMAX = 1600;
 static void saveCfg() {
     std::string o; auto n = [&](const char* k, int v) { o += k; o += "=" + std::to_string(v) + "\n"; };
     n("style", g_s.style); n("theme", g_s.theme); n("top", g_s.top); n("color", g_s.color); n("show", g_s.show); n("lang", g_s.lang); n("ad", g_s.ad); n("hero", g_s.hero); n("skin", g_s.skin); n("own", g_s.own); n("alttab", g_s.alttab); n("herowas", g_s.heroWas); n("timer", g_s.tmLen); n("timerleft", g_s.tmLeft); o += "timerend=" + std::to_string(g_s.tmEnd) + "\n"; n("auto", g_s.autoSet); n("pinned", g_s.pinned);
-    o += "city=" + u8(g_s.city) + "\nlat=" + g_s.lat + "\nlon=" + g_s.lon + "\n"; for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
+    for (int i = 1; i < 6; i++) n(("panel" + std::to_string(i)).c_str(), g_s.pan[i]);
+    n("locauto", g_s.locAuto); o += "city=" + u8(g_s.city) + "\nlat=" + g_s.lat + "\nlon=" + g_s.lon + "\n"; for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
     writeFile(dataDir() + L"\\settings.txt", o);
 }
 static bool numOk(const std::string& s) { if (s.empty() || s.size() > 24) return false; for (char c : s) if (!isdigit((unsigned char)c) && c != '.' && c != '-') return false; return true; }
 static void loadCfg() {
-    std::string d; if (!readFile(dataDir() + L"\\settings.txt", d) || d.empty()) return;
+    std::string d; if (!readFile(dataDir() + L"\\settings.txt", d) || d.empty()) { g_s.locAuto = 1; return; }
     g_s.first = false; size_t p = 0; auto lim = [](int v, int hi) { return max(0, min(hi, v)); };
     while (p < d.size()) {
         size_t e = d.find('\n', p); if (e == std::string::npos) e = d.size();
@@ -115,8 +117,10 @@ static void loadCfg() {
         std::string k = l.substr(0, q), v = l.substr(q + 1); int i = atoi(v.c_str());
         if (k == "style") g_s.style = lim(i, 3); else if (k == "theme") g_s.theme = lim(i, 2); else if (k == "top") g_s.top = i != 0; else if (k == "color") g_s.color = lim(i, 4); else if (k == "show") g_s.show = i & 31;
         else if (k == "lang") g_s.lang = lim(i, NLANG); else if (k == "ad") g_s.ad = lim(i, 1 << 30); else if (k == "hero") g_s.hero = lim(i, 2); else if (k == "skin") g_s.skin = lim(i, NSKIN - 1); else if (k == "own") g_s.own = i != 0; else if (k == "alttab") g_s.alttab = i != 0; else if (k == "herowas") g_s.heroWas = lim(i, 2); else if (k == "timer") g_s.tmLen = max(1, lim(i, 180)); else if (k == "timerleft") g_s.tmLeft = lim(i, 180 * 60); else if (k == "timerend") g_s.tmEnd = max(0LL, atoll(v.c_str())); else if (k == "auto") g_s.autoSet = i != 0; else if (k == "pinned") g_s.pinned = i != 0;
+        else if (k.size() == 6 && k.compare(0, 5, "panel") == 0 && k[5] >= '1' && k[5] <= '5') g_s.pan[k[5] - '0'] = max(PANMIN, lim(i, PANMAX)); else if (k == "locauto") g_s.locAuto = lim(i, 1);
         else if (k == "city") g_s.city = u16(v); else if (k == "lat" && numOk(v)) g_s.lat = v; else if (k == "lon" && numOk(v)) g_s.lon = v; else if (k == "pin" && !v.empty()) g_s.pins.push_back(u16(v));
     }
+    if (g_s.locAuto < 0) g_s.locAuto = g_s.city.empty();
 }
 static const wchar_t* RUNKEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", *MYKEY = L"Software\\Paker\\Taskbar";
 static ws myExe() { wchar_t e[MAX_PATH] = L""; GetModuleFileNameW(0, e, MAX_PATH); return e; }

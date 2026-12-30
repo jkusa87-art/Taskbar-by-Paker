@@ -25,15 +25,29 @@ struct WinRt { // Windows.Media.Control: co teraz gra; biblioteka wczytywana w l
     typedef HRESULT(WINAPI* TGet)(void*, REFIID, void**); typedef HRESULT(WINAPI* TNew)(const wchar_t*, UINT32, void**); typedef HRESULT(WINAPI* TDel)(void*); typedef const wchar_t*(WINAPI* TBuf)(void*, UINT32*);
     TGet get = 0; TNew mk = 0; TDel del = 0; TBuf buf = 0; void* mgr = 0; bool tried = false;
     ws str(void* o, int i) { void* s = 0; ws r; if (SUCCEEDED(vcall<FnP>(o, i, &s)) && s) { UINT32 n = 0; const wchar_t* b = buf(s, &n); r.assign(b, n); del(s); } return r; }
-    void* wait(void* op) { // wynik operacji asynchronicznej, najwyzej 1,5 s
+    void* wait(void* op, int steps = 150) { // wynik operacji asynchronicznej, domyslnie najwyzej 1,5 s
         static const GUID AI = { 0x36, 0, 0, { 0xC0, 0, 0, 0, 0, 0, 0, 0x46 } }; void *ai = 0, *r = 0; if (!op) return 0;
-        if (SUCCEEDED(vcall<FnQ>(op, 0, (REFIID)AI, &ai)) && ai) { int st = 0; for (int n = 0; n < 150; n++) { if (FAILED(vcall<FnI>(ai, 7, &st)) || st) break; Sleep(10); } if (st == 1) vcall<FnP>(op, 8, &r); rel(ai); }
+        if (SUCCEEDED(vcall<FnQ>(op, 0, (REFIID)AI, &ai)) && ai) { int st = 0; for (int n = 0; n < steps; n++) { if (FAILED(vcall<FnI>(ai, 7, &st)) || st) break; Sleep(10); } if (st == 1) vcall<FnP>(op, 8, &r); rel(ai); }
         rel(op); return r;
+    }
+    bool libs() {
+        HMODULE m = LoadLibraryW(L"combase.dll"); if (!m) return false;
+        get = (TGet)(void*)GetProcAddress(m, "RoGetActivationFactory"); mk = (TNew)(void*)GetProcAddress(m, "WindowsCreateString"); del = (TDel)(void*)GetProcAddress(m, "WindowsDeleteString"); buf = (TBuf)(void*)GetProcAddress(m, "WindowsGetStringRawBuffer"); return get && mk && del && buf;
+    }
+    int place(double& la, double& lo) { // lokalizacja z Windows: 0 jest, 1 wylaczona albo bez zgody, 2 nie udalo sie ustalic, -1 brak w systemie
+        typedef HRESULT(WINAPI* TAct)(void*, void**); auto act = libs() ? (TAct)(void*)GetProcAddress(GetModuleHandleW(L"combase.dll"), "RoActivateInstance") : 0; if (!act) return -1;
+        static const GUID GL = { 0xa9c3bf62, 0x4524, 0x4989, { 0x8a, 0xa9, 0xde, 0x01, 0x9d, 0x2e, 0x55, 0x1f } }; typedef HRESULT(STDMETHODCALLTYPE FnD)(void*, double*); ws n = L"Windows.Devices.Geolocation.Geolocator"; void *s = 0, *o = 0, *g = 0, *op = 0, *p = 0, *c = 0; int r = -1, st = 0;
+        if (SUCCEEDED(mk(n.c_str(), (UINT32)n.size(), &s))) { if (FAILED(act(s, &o))) o = 0; del(s); }
+        if (o && SUCCEEDED(vcall<FnQ>(o, 0, (REFIID)GL, &g)) && g) {
+            r = 2; if (SUCCEEDED(vcall<FnI>(g, 12, &st)) && st == 3) r = 1;
+            else if (SUCCEEDED(vcall<FnP>(g, 13, &op))) p = wait(op, 1200); else r = 1;
+            if (p && SUCCEEDED(vcall<FnP>(p, 6, &c)) && c && SUCCEEDED(vcall<FnD>(c, 6, &la)) && SUCCEEDED(vcall<FnD>(c, 7, &lo)) && fabs(la) <= 90 && fabs(lo) <= 180 && (la || lo)) r = 0;
+        }
+        rel(c); rel(p); rel(g); rel(o); return r;
     }
     bool open() {
         if (mgr || tried) return mgr != 0;
-        tried = true; HMODULE m = LoadLibraryW(L"combase.dll"); if (!m) return false;
-        get = (TGet)(void*)GetProcAddress(m, "RoGetActivationFactory"); mk = (TNew)(void*)GetProcAddress(m, "WindowsCreateString"); del = (TDel)(void*)GetProcAddress(m, "WindowsDeleteString"); buf = (TBuf)(void*)GetProcAddress(m, "WindowsGetStringRawBuffer"); if (!get || !mk || !del || !buf) return false;
+        tried = true; if (!libs()) return false;
         static const GUID ST = { 0x2050c4ee, 0x11a0, 0x57de, { 0xae, 0xd7, 0xc9, 0x7c, 0x70, 0x33, 0x82, 0x45 } }; ws n = L"Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager"; void *s = 0, *f = 0, *op = 0;
         if (SUCCEEDED(mk(n.c_str(), (UINT32)n.size(), &s))) { if (SUCCEEDED(get(s, ST, &f)) && f) { if (SUCCEEDED(vcall<FnP>(f, 6, &op))) mgr = wait(op); rel(f); } del(s); }
         return mgr != 0;
@@ -158,19 +172,27 @@ static void loadHw() {
 }
 
 // ---------- pogoda: Open-Meteo, tylko gdy podano miasto ----------
-struct Wea { int st = 0; double now = 0, lo = 0, hi = 0; int code = 0; bool day = true; struct H { int hour, code; double t; bool day; }; std::vector<H> h; ws city; std::string lat, lon; }; static Wea g_wea; static bool g_weaBusy; // st: 0 brak, 1 jest, 2 blad sieci, 3 nie ma takiego miasta
+struct Wea { int st = 0; double now = 0, lo = 0, hi = 0; int code = 0; bool day = true; struct H { int hour, code; double t; bool day; }; std::vector<H> h; ws city; std::string lat, lon; bool located = false; }; static Wea g_wea; static bool g_weaBusy, g_weaAgain; // st: 0 brak, 1 jest, 2 blad sieci, 3 nie ma takiego miasta
 static bool parseWeather(const std::string& d, Wea& w) {
     JsP p(d); Js j = p.val(); auto c = j.get("current"), h = j.get("hourly"), y = j.get("daily"); if (!p.ok || !c || !h || !y) return false; auto t = c->get("temperature_2m"), k = c->get("weather_code"), dd = c->get("is_day"); if (!t || !k) return false;
     w.now = t->num(); w.code = (int)k->num(); w.day = !dd || dd->num() != 0; auto ht = h->get("time"), hv = h->get("temperature_2m"), hc = h->get("weather_code"), hd = h->get("is_day"); w.h.clear();
     if (ht && hv && hc) for (size_t i = 1; i < ht->a.size() && i < hv->a.size() && i < hc->a.size() && w.h.size() < 5; i++) { const std::string& q = ht->a[i].s; if (q.size() >= 13) w.h.push_back({ atoi(q.substr(11, 2).c_str()), (int)hc->a[i].num(), hv->a[i].num(), !hd || i >= hd->a.size() || hd->a[i].num() != 0 }); }
     auto lo = y->get("temperature_2m_min"), hi = y->get("temperature_2m_max"); if (lo && hi && !lo->a.empty() && !hi->a.empty()) { w.lo = lo->a[0].num(); w.hi = hi->a[0].num(); } w.st = 1; return true;
 }
+static std::string deg2(double v) { char b[24]; snprintf(b, 24, "%.2f", v); return b; } // dwa miejsca po przecinku, czyli okolo kilometra: dokladniejsze polozenie nie wychodzi z komputera
+static ws placeName(const std::string& d) { JsP p(d); Js j = p.val(); if (p.ok) for (const char* k : { "city", "locality", "principalSubdivision" }) if (const Js* v = j.get(k)) if (v->t == 1 && !v->s.empty() && v->s.size() < 200) return u16(v->s); return L""; }
+static bool weaOn() { return g_s.locAuto == 1 || !g_s.city.empty(); }
 static void loadWeather(bool find) {
-    if (g_weaBusy || g_s.city.empty()) return;
-    g_weaBusy = true; ws city = g_s.city; std::string la = g_s.lat, lo = g_s.lon; ws lng = u16(LCODE[g_lang]);
+    if (g_weaBusy) { g_weaAgain |= find; return; }
+    if (!weaOn()) return;
+    g_weaBusy = true; ws city = g_s.city; std::string la = g_s.lat, lo = g_s.lon; ws lng = u16(LCODE[g_lang]), here = T(L"Twoja lokalizacja"); bool loc = g_s.locAuto == 1;
     std::thread([=] {
         auto* w = new Wea; w->city = city; w->lat = la; w->lon = lo; w->st = 2; std::string d;
-        if (find || la.empty()) {
+        if (loc) { // miejsce z Windows; nazwe miasta pobieramy tylko, gdy miejsce sie zmienilo
+            CoInitializeEx(0, COINIT_MULTITHREADED); WinRt rt; double x = 0, y = 0; w->located = true;
+            if (!rt.place(x, y)) { std::string a = deg2(x), b = deg2(y); if (a != la || b != lo || city.empty() || city == here) { w->city = here; if (download(L"api.bigdatacloud.net", L"/data/reverse-geocode-client?latitude=" + u16(a) + L"&longitude=" + u16(b) + L"&localityLanguage=" + lng, 200000, d)) { ws n = placeName(d); if (!n.empty()) w->city = n; } } w->lat = a; w->lon = b; }
+            CoUninitialize(); if (w->lat.empty()) w->st = 0; // nie wiadomo gdzie: zostaje pole na miasto
+        } else if (find || la.empty()) {
             w->lat.clear(); if (download(L"geocoding-api.open-meteo.com", L"/v1/search?count=1&format=json&language=" + lng + L"&name=" + urlEnc(city), 200000, d)) { JsP p(d); Js j = p.val(); auto r = j.get("results"); w->st = p.ok ? 3 : 2; if (r && !r->a.empty()) { auto a = r->a[0].get("latitude"), b = r->a[0].get("longitude"), n = r->a[0].get("name"); if (a && b && numOk(a->s) && numOk(b->s)) { w->lat = a->s; w->lon = b->s; if (n && !n->s.empty()) w->city = u16(n->s); } } }
         }
         if (!w->lat.empty()) { w->st = 2; if (download(L"api.open-meteo.com", L"/v1/forecast?latitude=" + u16(w->lat) + L"&longitude=" + u16(w->lon) + L"&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&forecast_hours=6&daily=temperature_2m_min,temperature_2m_max&forecast_days=1&timezone=auto", 200000, d)) parseWeather(d, *w); }

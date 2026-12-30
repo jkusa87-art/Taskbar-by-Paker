@@ -2,7 +2,7 @@
 
 **PL.** Pasek Zadań by Paker nie ma statystyk ani konta. Ustawienia zapisuje na komputerze w folderze `%APPDATA%\Paker\Taskbar`. Notatka z panelu dnia leży w tym samym folderze w pliku `notatka.txt` i nigdzie nie jest wysyłana. Z internetem łączy się w trzech przypadkach:
 
-- **Pogoda**, tylko gdy wpiszesz miasto: nazwa miasta i jego współrzędne trafiają do serwisu Open-Meteo (open-meteo.com). Bez wpisanego miasta program o nic nie pyta.
+- **Pogoda**. Gdy wpiszesz miasto, jego nazwa i współrzędne trafiają do serwisu Open-Meteo (open-meteo.com). Gdy nie wpiszesz miasta, a w Windows jest włączona lokalizacja dla aplikacji klasycznych, program bierze z niej położenie zaokrąglone do około kilometra, wysyła je do Open-Meteo po pogodę i do BigDataCloud (bigdatacloud.com) po nazwę miejscowości. Położenie zapisuje tylko na komputerze. Wpisanie miasta wyłącza korzystanie z lokalizacji, a wyczyszczenie pola włącza je ponownie. Bez miasta i bez lokalizacji program o nic nie pyta.
 - **Okno ustawień**: dolny pasek pobiera z pakersoft.com listę programów Paker i jedną ikonę.
 - **Nowa wersja**: raz na dobę program sprawdza na pakersoft.com numer najnowszej wersji.
 
@@ -10,7 +10,7 @@ Każdy z tych serwerów widzi wtedy adres IP, jak przy zwykłym wejściu na stro
 
 **EN.** Taskbar by Paker has no analytics and no account. Settings stay on your computer in `%APPDATA%\Paker\Taskbar`. The note from the day panel is kept in the same folder in `notatka.txt` and is never sent anywhere. It goes online in three cases:
 
-- **Weather**, only after you type a city: the city name and its coordinates go to the Open-Meteo service (open-meteo.com). With no city entered, nothing is requested.
+- **Weather**. When you type a city, its name and coordinates go to the Open-Meteo service (open-meteo.com). When no city is entered and location for desktop apps is turned on in Windows, the program takes your position rounded to about a kilometer, sends it to Open-Meteo for the weather and to BigDataCloud (bigdatacloud.com) for the name of the place. The position is stored only on your computer. Typing a city stops the use of location, and clearing the field turns it on again. With no city and no location, nothing is requested.
 - **Settings window**: the bar at the bottom downloads the list of Paker programs and one icon from pakersoft.com.
 - **New version**: once a day the program checks the latest version number on pakersoft.com.
 

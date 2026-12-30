@@ -1,3 +1,10 @@
+## 0.7.0 (wersja testowa)
+
+- okienka paska można zmniejszać i powiększać: złap myszą górny róg i przeciągnij, a cała zawartość się przeskaluje; każde okienko pamięta swój rozmiar, a podwójne kliknięcie rogu przywraca zwykły
+- pogoda sama znajduje miejsce, gdy w Windows jest włączona lokalizacja; miasto nadal można wpisać ręcznie, a wyczyszczenie pola wraca do lokalizacji
+
+Panels can be resized: drag a top corner and everything scales; each panel remembers its size, and a double-click on the corner resets it. Weather finds your place by itself when location is turned on in Windows; you can still type a city.
+
 ## 0.6.0 (wersja testowa)
 
 - podgląd okien pod Alt+Tab: przytrzymaj Alt i naciskaj Tab, a zobaczysz otwarte okna z żywym podglądem, od ostatnio używanych

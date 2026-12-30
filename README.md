@@ -76,6 +76,8 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 - cztery style: Wyspy, Listwa, Bez tła i Lekki (bez przezroczystości, dla słabszych komputerów); pięć kolorów, jasny i ciemny tryb, pasek na dole albo na górze
 - kapsuła na środku pokazuje, co teraz gra, z pauzą i następnym utworem; kółko myszy nad paskiem zmienia głośność
 - panel dnia: zegar, muzyka, pogoda, kalendarz, notatka, minutnik i stan sprzętu; działający minutnik widać też na pasku
+- okienka można powiększać i zmniejszać: złap myszą górny róg, a rozmiar się zapamięta; podwójne kliknięcie rogu przywraca zwykły
+- pogoda dla miejsca z lokalizacji Windows albo dla wpisanego miasta
 - szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada
 - stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
 - podgląd okien pod Alt+Tab: ostatnio używane okna z żywym podglądem, wybór klawiszami albo myszą, zamykanie krzyżykiem lub klawiszem Delete

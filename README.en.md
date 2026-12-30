@@ -76,6 +76,8 @@ Something not working or missing? **[Write or record a voice message](https://pa
 - four styles: Islands, Strip, No background and Lightweight (no transparency, for slower computers); five colors, light and dark mode, bar at the bottom or top
 - a capsule in the middle shows what is playing, with pause and next; the mouse wheel over the bar changes the volume
 - day panel: clock, music, weather, calendar, a note, a timer and hardware status; a running timer also shows on the bar
+- panels can be made larger or smaller: drag a top corner and the size is remembered; double-click the corner to reset it
+- weather for your Windows location or for a city you type
 - quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock
 - hardware status: processor, memory, disk and its health, battery and its condition
 - window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
