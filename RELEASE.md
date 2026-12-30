@@ -1,3 +1,11 @@
+## 0.2.0 (wersja testowa)
+
+- Wróżka i Paker na pasku: postać stoi obok kapsuły, tańczy do muzyki, zasypia przy słabej baterii albo gdy długo nikt nie używa komputera, a po kliknięciu pokazuje, co potrafi
+- domyślnie bez postaci; wybór jest w ustawieniach („Postać na pasku”), a zmiana także pod prawym przyciskiem na postaci
+- w stylu „Lekki”, przy oszczędzaniu baterii i przy wyłączonych animacjach Windows postać stoi bez ruchu
+
+The Fairy and Paker characters can stand on the bar: they dance to music, fall asleep when the battery is low or the computer is idle, and react to clicks. Off by default, choose one in the settings.
+
 ## 0.1.4 (wersja testowa)
 
 - okienko z ikonami programów (strzałka przy zegarze) jest dużo mniejsze, a ikony mają w nim taki sam rozmiar jak na pasku i są ostrzejsze

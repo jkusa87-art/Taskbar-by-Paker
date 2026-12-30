@@ -81,7 +81,7 @@ static Pose heroPose(int mode, double t, int kind = 2) { // t: sekundy od poczat
 static void heroPaint(G& q, double cx, double base, double s, int who, const Pose& p) { // cx, base: miejsce miedzy stopami
     Bitmap* b = resBmp(4); if (!b || who < 1 || who > 2) return; const int W = 136, H = 120; double w = s * W / H, y = base + p.dy; int row = who == 1 ? 1 : 0;
     if (!p.rot || p.zz < 0) { double z = 1 + p.dy / 24; SolidBrush d(argb(60, 0, 0, 0)); q.g.FillEllipse(&d, RectF((REAL)(cx + p.dx - 13 * z), (REAL)(base - 2.5), (REAL)(26 * z), 4)); }
-    GraphicsState st = q.g.Save(); q.g.TranslateTransform((REAL)(cx + p.dx), (REAL)y); if (p.zz >= 0) q.g.TranslateTransform((REAL)(-s * .5), (REAL)(-s * .27)); q.g.RotateTransform((REAL)p.rot); q.g.ScaleTransform((REAL)(p.flip ? -1 : 1), (REAL)p.sq);
+    GraphicsState st = q.g.Save(); q.g.TranslateTransform((REAL)(cx + p.dx), (REAL)y); if (p.zz >= 0) q.g.TranslateTransform((REAL)(-s * .5), (REAL)(-s * (who == 1 ? .4 : .32))); q.g.RotateTransform((REAL)p.rot); q.g.ScaleTransform((REAL)(p.flip ? -1 : 1), (REAL)p.sq);
     q.g.DrawImage(b, RectF((REAL)(-w / 2), (REAL)-s, (REAL)w, (REAL)s), (REAL)(p.f * W), (REAL)(row * H), (REAL)W, (REAL)H, UnitPixel); q.g.Restore(st);
     if (p.zz >= 0) for (int i = 0; i < 2; i++) { double f = fmod(p.zz + i * .5, 1), px = 9 + 4 * f, X = cx + s * .16 + 5 * f, Y = base - s * .56 - 10 * f; int a = (int)(255 * sin(3.14159 * f)); q.text(L"z", X + .8, Y - px / 2 + .8, 16, 16, px, argb(a / 2, 0, 0, 0), true); q.text(L"z", X, Y - px / 2, 16, 16, px, argb(a, 255, 206, 140), true); }
 }
@@ -199,7 +199,7 @@ static void tipShow() {
     s = tipLine(s);
     double w = 0; g_tip.size(8, 8); g_tip.draw(1, [&](G& q) { w = min(420., q.tw(s, 13)) + 24; }); int W = (int)(w * g_k), H = (int)(32 * g_k); if (!g_tip.size(W, H)) return;
     g_tip.draw(g_k, [&](G& q) { q.rr(0, 0, w, 32, 10, g_t.solid); q.ring(0, 0, w, 32, 10, argb(50, 110, 120, 140)); q.text(s, 12, 0, w - 22, 32, 13, g_t.ink); });
-    int x = (int)(g_mon.left + (i.x + i.w / 2) * g_k) - W / 2; x = max((int)g_mon.left + 6, min((int)g_mon.right - W - 6, x)); int y = g_s.top ? (int)(g_mon.top + (BH() + 4) * g_k) : (int)(g_mon.bottom - (BH() + 4) * g_k) - H; g_tip.show(x, y); SetWindowPos(g_tip.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    int x = (int)(g_mon.left + (i.x + i.w / 2) * g_k) - W / 2; x = max((int)g_mon.left + 6, min((int)g_mon.right - W - 6, x)); double off = BH() + (i.t == B_HERO ? 14 : 4); int y = g_s.top ? (int)(g_mon.top + off * g_k) : (int)(g_mon.bottom - off * g_k) - H; g_tip.show(x, y); SetWindowPos(g_tip.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
 // ==================== panele ====================
