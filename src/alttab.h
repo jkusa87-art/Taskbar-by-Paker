@@ -88,10 +88,10 @@ static void swDraw() {
     g_swL.draw(g_k, [&](G& q) {
         double W = w / g_k + 1, H = h / g_k + 1; q.rr(0, 0, W, H, 0, g_t.solid);
         if (!lite) { GraphicsState st = q.g.Save(); q.g.ResetTransform(); q.g.DrawImage(g_swBack, Rect(0, 0, w, h), x - g_swAt.left, y - g_swAt.top, w, h, UnitPixel); q.g.Restore(st); Color c = g_t.glass; q.rr(0, 0, W, H, 0, argb(g_t.dark ? 175 : 192, c.GetR(), c.GetG(), c.GetB())); }
-        swPaint(q); if (!win11()) q.ring(0, 0, w / g_k, h / g_k, 14, lite ? argb(110, 110, 120, 140) : g_t.line, 1.2);
+        swPaint(q); q.ring(0, 0, w / g_k, h / g_k, 14, lite ? argb(110, 110, 120, 140) : g_t.line, 1.2);
     });
-    RECT r; GetWindowRect(g_swL.h, &r); if (r.left != x || r.top != y || r.right - r.left != w || r.bottom - r.top != h) { if (!win11()) { int c = (int)(28 * g_k); SetWindowRgn(g_swL.h, CreateRoundRectRgn(0, 0, w + 1, h + 1, c, c), FALSE); } SetWindowPos(g_swL.h, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE); }
-    if (g_test) { std::string o; for (size_t i = 0; i < g_sw.size(); i++) { auto& s = g_sw[i]; o += std::to_string((int)i == g_swSel) + "|" + std::to_string((int)(x + (s.x + s.w / 2) * g_k)) + "|" + std::to_string((int)(y + (s.y + swCardH() / 2) * g_k)) + "|" + std::to_string((ULONG_PTR)s.h) + "|" + (s.th ? "podglad" : "ikona") + "|" + u8(s.title) + "\n"; } writeFile(dataDir() + L"\\alttab.txt", o); }
+    RECT r; GetWindowRect(g_swL.h, &r); if (r.left != x || r.top != y || r.right - r.left != w || r.bottom - r.top != h) { int c = (int)(28 * g_k); SetWindowRgn(g_swL.h, CreateRoundRectRgn(0, 0, w + 1, h + 1, c, c), FALSE); SetWindowPos(g_swL.h, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE); }
+    if (g_test) { std::string o; for (size_t i = 0; i < g_sw.size(); i++) { auto& s = g_sw[i]; o += std::to_string((int)i == g_swSel) + "|" + std::to_string((int)(x + (s.x + s.w / 2) * g_k)) + "|" + std::to_string((int)(y + (s.y + swCardH() / 2) * g_k)) + "|" + std::to_string((ULONG_PTR)s.h) + "|" + (s.th ? "podglad" : "ikona") + "|" + u8(s.title) + "|" + (s.own || getIcon(s.icon, (int)(22 * g_k + .5)) ? "1" : "0") + "\n"; } writeFile(dataDir() + L"\\alttab.txt", o); }
     swThumbs(); InvalidateRect(g_swL.h, 0, FALSE); UpdateWindow(g_swL.h);
 }
 
@@ -107,7 +107,7 @@ static void swGo(HWND h) {
 static void swBegin() {
     if (g_menuOn) EndMenu();
     tipHide(); if (g_panel != P_SET) panelClose(); rescan(); HWND f = GetForegroundWindow(), root = f ? GetAncestor(f, GA_ROOTOWNER) : 0; swSeen(f); std::vector<HWND> v; EnumWindows(enumTask, (LPARAM)&v); swOrder(v, g_mru); g_sw.clear();
-    for (HWND h : v) { SwWin s; s.h = h; s.title = titleOf(h); for (auto& t : g_tasks) if (std::find(t.w.begin(), t.w.end(), h) != t.w.end()) { s.icon = t.icon; s.own = t.own; s.name = t.name; } g_sw.push_back(s); }
+    for (HWND h : v) { SwWin s; s.h = h; s.title = titleOf(h); for (auto& t : g_tasks) if (std::find(t.w.begin(), t.w.end(), h) != t.w.end()) { s.icon = t.icon; s.own = t.own; s.name = t.name; } if (!s.own && !s.icon.empty()) for (int z : { 22, 56 }) getIcon(s.icon, (int)(z * g_k + .5)); g_sw.push_back(s); } // ikony zamowione od razu, zanim okno sie pokaze
     g_swSel = !v.empty() && (v[0] == f || v[0] == root) ? 0 : -1; g_swTop = 0; g_swOn = true; g_swShown = g_swX = false; GetCursorPos(&g_swMouse); SetTimer(g_swL.h, 1, 90, 0); SetTimer(g_swL.h, 2, 150, 0); // krotkie Alt+Tab przelacza od razu, bez migania oknem
 }
 static void swFit() { double w = (g_work.right - g_work.left) / g_k, h = (g_work.bottom - g_work.top) / g_k; swLayout(min(w - 24, max(700., w * .82)), min(h - 24, h * .86)); }
@@ -115,7 +115,6 @@ static void swShow() {
     if (g_sw.empty() || g_swShown) return;
     setTheme(); for (auto& s : g_sw) { SIZE z = {}; if (IsIconic(s.h)) continue; if (SUCCEEDED(DwmRegisterThumbnail(g_swL.h, s.h, &s.th)) && s.th && SUCCEEDED(DwmQueryThumbnailSourceSize(s.th, &z)) && z.cx > 0 && z.cy > 0) s.ar = max(.2, min(5., (double)z.cx / z.cy)); else { if (s.th) DwmUnregisterThumbnail(s.th); s.th = 0; } }
     if (g_s.style != ST_LITE && !highContrast()) { Bitmap* b = g_back; RECT at = g_backAt; g_back = 0; snapBack(g_work); g_swBack = g_back; g_swAt = g_backAt; g_back = b; g_backAt = at; }
-    if (win11()) { int c = 2; DwmSetWindowAttribute(g_swL.h, 33, &c, sizeof c); } // zaokraglone rogi i cien od systemu
     swFit(); g_swShown = true; swDraw(); SetWindowPos(g_swL.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); UpdateWindow(g_swL.h);
 }
 static void swClose() { if (g_swSel >= 0 && g_swSel < (int)g_sw.size()) PostMessageW(g_sw[g_swSel].h, WM_SYSCOMMAND, SC_CLOSE, 0); }
