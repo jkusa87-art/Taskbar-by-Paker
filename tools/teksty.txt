@@ -91,3 +91,11 @@ Klasyczny|Classic|Klassisch|Classique|Clásico|Classico|Clássico|Klassiek|Klasi
 Ocean|Ocean|Ozean|Océan|Océano|Oceano|Oceano|Oceaan|Oceán|Oceán|Океан|Океан|Okyanus|海洋
 Las|Forest|Wald|Forêt|Bosque|Bosco|Floresta|Bos|Les|Les|Ліс|Лес|Orman|森林
 Zachód słońca|Sunset|Abendrot|Couchant|Atardecer|Tramonto|Pôr do sol|Avondrood|Západ slunce|Západ slnka|Захід сонця|Закат|Gün batımı|日落
+Notatka|Note|Notiz|Note|Nota|Nota|Nota|Notitie|Poznámka|Poznámka|Нотатка|Заметка|Not|便笺
+Kliknij, aby pisać|Click to write|Zum Schreiben klicken|Cliquez pour écrire|Haz clic para escribir|Fai clic per scrivere|Clique para escrever|Klik om te schrijven|Kliknutím začněte psát|Kliknutím začnite písať|Натисніть, щоб писати|Нажмите, чтобы писать|Yazmak için tıklayın|点击开始书写
+Zapisuje się sama|Saved automatically|Wird automatisch gespeichert|Enregistrement automatique|Se guarda automáticamente|Salvataggio automatico|Salva automaticamente|Wordt automatisch opgeslagen|Ukládá se automaticky|Ukladá sa automaticky|Зберігається автоматично|Сохраняется автоматически|Otomatik kaydedilir|自动保存
+Minutnik|Timer|Timer|Minuteur|Temporizador|Timer|Temporizador|Timer|Minutka|Časovač|Таймер|Таймер|Zamanlayıcı|计时器
+Uruchom|Start|Starten|Démarrer|Iniciar|Avvia|Iniciar|Starten|Spustit|Spustiť|Запустити|Запустить|Başlat|开始
+Wznów|Resume|Fortsetzen|Reprendre|Reanudar|Riprendi|Retomar|Hervatten|Pokračovat|Pokračovať|Продовжити|Продолжить|Devam et|继续
+Zatrzymaj|Stop|Stoppen|Arrêter|Detener|Ferma|Parar|Stoppen|Zastavit|Zastaviť|Зупинити|Остановить|Durdur|停止
+Czas minął|Time’s up|Zeit abgelaufen|Temps écoulé|Tiempo cumplido|Tempo scaduto|Tempo esgotado|Tijd is om|Čas vypršel|Čas vypršal|Час вийшов|Время вышло|Süre doldu|时间到

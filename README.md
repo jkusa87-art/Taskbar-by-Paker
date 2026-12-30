@@ -64,7 +64,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 - sześć motywów: Klasyczny, Wróżka, Paker, Ocean, Las i Zachód słońca; każdy ma wersję jasną i ciemną, a motyw Wróżki i Pakera stawia na pasku swoją postać
 - cztery style: Wyspy, Listwa, Bez tła i Lekki (bez przezroczystości, dla słabszych komputerów); pięć kolorów, jasny i ciemny tryb, pasek na dole albo na górze
 - kapsuła na środku pokazuje, co teraz gra, z pauzą i następnym utworem; kółko myszy nad paskiem zmienia głośność
-- panel dnia: zegar, muzyka, pogoda i kalendarz
+- panel dnia: zegar, muzyka, pogoda, kalendarz, notatka, minutnik i stan sprzętu; działający minutnik widać też na pasku
 - szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada
 - stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
 - przypinanie programów, kolejność zmieniana myszą, lista okien, ikony programów działających w tle

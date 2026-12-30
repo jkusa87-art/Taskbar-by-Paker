@@ -1,6 +1,6 @@
 # Prywatność / Privacy
 
-**PL.** Pasek Zadań by Paker nie ma statystyk ani konta. Ustawienia zapisuje na komputerze w folderze `%APPDATA%\Paker\Taskbar`. Z internetem łączy się w trzech przypadkach:
+**PL.** Pasek Zadań by Paker nie ma statystyk ani konta. Ustawienia zapisuje na komputerze w folderze `%APPDATA%\Paker\Taskbar`. Notatka z panelu dnia leży w tym samym folderze w pliku `notatka.txt` i nigdzie nie jest wysyłana. Z internetem łączy się w trzech przypadkach:
 
 - **Pogoda**, tylko gdy wpiszesz miasto: nazwa miasta i jego współrzędne trafiają do serwisu Open-Meteo (open-meteo.com). Bez wpisanego miasta program o nic nie pyta.
 - **Okno ustawień**: dolny pasek pobiera z pakersoft.com listę programów Paker i jedną ikonę.
@@ -8,7 +8,7 @@
 
 Każdy z tych serwerów widzi wtedy adres IP, jak przy zwykłym wejściu na stronę. Tytuł muzyki, nazwy okien, ikony programów i stan sprzętu program tylko odczytuje i pokazuje; niczego z tego nie zapisuje ani nie wysyła. Tło paneli to rozmyty obraz ekranu: powstaje w pamięci przy otwarciu panelu i znika po jego zamknięciu. „Prześlij uwagi” otwiera w przeglądarce formularz na pakersoft.com i przekazuje tylko nazwę i wersję programu, platformę oraz język.
 
-**EN.** Taskbar by Paker has no analytics and no account. Settings stay on your computer in `%APPDATA%\Paker\Taskbar`. It goes online in three cases:
+**EN.** Taskbar by Paker has no analytics and no account. Settings stay on your computer in `%APPDATA%\Paker\Taskbar`. The note from the day panel is kept in the same folder in `notatka.txt` and is never sent anywhere. It goes online in three cases:
 
 - **Weather**, only after you type a city: the city name and its coordinates go to the Open-Meteo service (open-meteo.com). With no city entered, nothing is requested.
 - **Settings window**: the bar at the bottom downloads the list of Paker programs and one icon from pakersoft.com.

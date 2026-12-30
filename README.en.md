@@ -64,7 +64,7 @@ Something not working or missing? **[Write or record a voice message](https://pa
 - six themes: Classic, Fairy, Paker, Ocean, Forest and Sunset; each has a light and a dark version, and the Fairy and Paker themes put their character on the bar
 - four styles: Islands, Strip, No background and Lightweight (no transparency, for slower computers); five colors, light and dark mode, bar at the bottom or top
 - a capsule in the middle shows what is playing, with pause and next; the mouse wheel over the bar changes the volume
-- day panel: clock, music, weather and calendar
+- day panel: clock, music, weather, calendar, a note, a timer and hardware status; a running timer also shows on the bar
 - quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock
 - hardware status: processor, memory, disk and its health, battery and its condition
 - pinned programs you can reorder with the mouse, window list, icons of background programs

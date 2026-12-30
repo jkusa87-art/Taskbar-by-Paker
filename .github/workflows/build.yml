@@ -39,7 +39,7 @@ jobs:
           Add-Type -AssemblyName System.Drawing
           $c = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
           $e = New-Object System.Drawing.Imaging.EncoderParameters 1; $e.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 72L
-          Get-ChildItem win/*.png, win/obrazy/pl-ciemny-ikony*.png, win/obrazy/pl-*-postacie.png, win/obrazy/pl-*-motywy.png, win/obrazy/pl-ciemny-motyw1-ustawienia.png, win/obrazy/pl-ciemny-ustawienia.png | ForEach-Object { $i = [System.Drawing.Image]::FromFile($_.FullName); $m = New-Object System.IO.MemoryStream; $i.Save($m, $c, $e); $b = [Convert]::ToBase64String($m.ToArray()); for ($k = 0; $k -lt $b.Length; $k += 8000) { Write-Host "IMG $($_.BaseName) $($b.Substring($k, [Math]::Min(8000, $b.Length - $k)))" } }
+          Get-ChildItem win/*.png, win/obrazy/pl-ciemny-ikony*.png, win/obrazy/pl-*-postacie.png, win/obrazy/pl-*-motywy.png, win/obrazy/pl-*-widzety*.png, win/obrazy/pl-*-minutnik*.png, win/obrazy/pl-ciemny-ustawienia.png | ForEach-Object { $i = [System.Drawing.Image]::FromFile($_.FullName); $m = New-Object System.IO.MemoryStream; $i.Save($m, $c, $e); $b = [Convert]::ToBase64String($m.ToArray()); for ($k = 0; $k -lt $b.Length; $k += 8000) { Write-Host "IMG $($_.BaseName) $($b.Substring($k, [Math]::Min(8000, $b.Length - $k)))" } }
   publish:
     needs: windows
     if: startsWith(github.ref, 'refs/heads/wydaj-v') && github.event_name != 'pull_request'

@@ -1,3 +1,12 @@
+## 0.4.0 (wersja testowa)
+
+- widżety w panelu dnia: notatka, minutnik i stan sprzętu
+- notatka zapisuje się sama na Twoim komputerze i zostaje po ponownym uruchomieniu
+- minutnik od 1 do 180 minut: odlicza także na pasku, a po czasie dzwoni i czeka na kliknięcie
+- stan sprzętu pokazuje procesor, pamięć i dysk; kliknięcie otwiera szczegóły
+
+New widgets in the day panel: a note saved on your computer, a timer from 1 to 180 minutes that also counts down on the bar, and hardware status.
+
 ## 0.3.0 (wersja testowa)
 
 - motywy: Klasyczny, Wróżka, Paker, Ocean, Las i Zachód słońca, do wyboru jednym kliknięciem w ustawieniach
