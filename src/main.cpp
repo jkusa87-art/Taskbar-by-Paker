@@ -85,14 +85,32 @@ static void heroPaint(G& q, double cx, double base, double s, int who, const Pos
     q.g.DrawImage(b, RectF((REAL)(-w / 2), (REAL)-s, (REAL)w, (REAL)s), (REAL)(p.f * W), (REAL)(row * H), (REAL)W, (REAL)H, UnitPixel); q.g.Restore(st);
     if (p.zz >= 0) for (int i = 0; i < 2; i++) { double f = fmod(p.zz + i * .5, 1), px = 9 + 4 * f, X = cx + s * .16 + 5 * f, Y = base - s * .56 - 10 * f; int a = (int)(255 * sin(3.14159 * f)); q.text(L"z", X + .8, Y - px / 2 + .8, 16, 16, px, argb(a / 2, 0, 0, 0), true); q.text(L"z", X, Y - px / 2, 16, 16, px, argb(a, 255, 206, 140), true); }
 }
+// ---------- motywy ----------
+static const wchar_t* skinName(int i) { const wchar_t* n[NSKIN] = { T(L"Klasyczny"), T(L"Wróżka"), L"Paker", T(L"Ocean"), T(L"Las"), T(L"Zachód słońca") }; return n[i]; }
+static void skinDeco(G& q, int skin, bool dark, double x, double y, double w, double h, double r, double W) { // delikatny wzor pod ikonami; W: szerokosc calego paska, zeby wzor byl wspolny dla wszystkich wysp
+    if (skin <= SK_CLASSIC || skin >= NSKIN || w <= 0) return;
+    COLORREF a = dark ? SKIN[skin].ad : SKIN[skin].al; auto col = [&](int al) { return argb(al, GetRValue(a), GetGValue(a), GetBValue(a)); }; auto rnd = [](int i, int k) { unsigned v = (unsigned)(i * 7919 + k * 104729 + 13); v ^= v << 13; v ^= v >> 17; v ^= v << 5; return (v % 1000) / 1000.; };
+    GraphicsPath c; G::rpath(c, x, y, w, h, r); GraphicsState st = q.g.Save(); q.g.SetClip(&c, CombineModeIntersect);
+    if (skin == SK_FAIRY) for (int i = (int)(x / 26) - 1; i * 26 < x + w + 26; i++) { // gwiazdki
+        double s = 1.6 + 3.4 * rnd(i, 1), X = i * 26 + 20 * rnd(i, 2), Y = y + 4 + (h - 8) * rnd(i, 3), e = s * .24; PointF p[8]; for (int k = 0; k < 8; k++) { double z = k & 1 ? e * 1.42 : s, f = k * .7853981634; p[k] = PointF((REAL)(X + z * cos(f)), (REAL)(Y + z * sin(f))); } SolidBrush b(col((int)((dark ? 50 : 40) + 65 * rnd(i, 4)))); q.g.FillPolygon(&b, p, 8); }
+    if (skin == SK_PAKER) { SolidBrush b(dark ? argb(13, 255, 255, 255) : argb(13, 0, 0, 0)); for (double X = floor((x - h) / 28) * 28; X < x + w; X += 28) { PointF p[] = { PointF((REAL)X, (REAL)(y + h)), PointF((REAL)(X + h), (REAL)y), PointF((REAL)(X + h + 14), (REAL)y), PointF((REAL)(X + 14), (REAL)(y + h)) }; q.g.FillPolygon(&b, p, 4); } q.rr(x, g_s.top ? y + h - 2 : y, w, 2, 0, col(190)); } // ukosne pasy i krawedz jak na sztandze
+    if (skin == SK_OCEAN) for (int n = 0; n < 2; n++) { GraphicsPath p; std::vector<PointF> v; for (double X = x; X < x + w + 4; X += 4) v.push_back(PointF((REAL)X, (REAL)(y + h * (n ? .72 : .54) + 4 * sin(X / (n ? 23. : 34.) + n * 2)))); if (v.size() < 2) break; p.AddCurve(v.data(), (INT)v.size()); p.AddLine(v.back(), PointF(v.back().X, (REAL)(y + h))); p.AddLine(PointF(v.back().X, (REAL)(y + h)), PointF((REAL)x, (REAL)(y + h))); p.CloseFigure(); SolidBrush b(col(dark ? 30 : 24)); q.g.FillPath(&b, &p); } // fale
+    if (skin == SK_FOREST) for (int i = (int)(x / 17) - 1; i * 17 < x + w + 17; i++) { double t = h * (.3 + .4 * rnd(i, 1)), X = i * 17 + 8 * rnd(i, 2), Y = y + h; SolidBrush b(col(dark ? 34 : 28)); PointF p[] = { PointF((REAL)X, (REAL)(Y - t)), PointF((REAL)(X + t * .2), (REAL)(Y - t * .55)), PointF((REAL)(X + t * .11), (REAL)(Y - t * .55)), PointF((REAL)(X + t * .32), (REAL)Y), PointF((REAL)(X - t * .32), (REAL)Y), PointF((REAL)(X - t * .11), (REAL)(Y - t * .55)), PointF((REAL)(X - t * .2), (REAL)(Y - t * .55)) }; q.g.FillPolygon(&b, p, 7); } // swierki
+    if (skin == SK_SUNSET) { for (int n = 0; n < 3; n++) { double R = h * (.75 + n * .75); SolidBrush b(col(dark ? 26 : 20)); q.g.FillEllipse(&b, RectF((REAL)(W * .5 - R * 1.6), (REAL)(y + h - R), (REAL)(R * 3.2), (REAL)(2 * R))); } for (int n = 0; n < 4; n++) q.rr(x, y + h * (.56 + n * .12), w, 1 + n * .4, 0, col(dark ? 34 : 30)); } // slonce nad woda
+    q.g.Restore(st);
+}
+static void skinGlass(G& q, double x, double y, double w, double h, double r, double W, int al = 0) { // tlo wyspy albo calej listwy; al: inna przezroczystosc
+    auto c = [&](Color z) { return al ? argb(al, z.GetR(), z.GetG(), z.GetB()) : z; }; if (!g_t.skin) { q.rr(x, y, w, h, r, c(g_t.glass)); return; }
+    GraphicsPath p; G::rpath(p, x, y, w, h, r); LinearGradientBrush b(PointF(-1, 0), PointF((REAL)W + 1, 0), c(g_t.glass), c(g_t.glass2)); q.g.FillPath(&b, &p); skinDeco(q, g_t.skin, g_t.dark, x, y, w, h, r, W);
+}
 static double heroBase() { bool isl = g_s.style == ST_ISL; return isl ? (g_s.top ? 8 : 4) + 48 - 4 : BH() - 4; } // od gory paska
 static double heroSize() { return g_s.top ? 42 : 50; }
 static void barPaint(G& q, double W, double H) {
     bool isl = g_s.style == ST_ISL, air = g_s.style == ST_AIR, lite = g_s.style == ST_LITE; double gy = isl ? (g_s.top ? 8 : 4) : 0, gh = isl ? 48 : H, cy = gy + gh / 2;
     barLayout(q, W); q.rr(0, 0, W, H, 0, argb(1, 0, 0, 0)); // prawie niewidoczne tlo, zeby prawy przycisk dzialal na calym pasku
-    if (isl) for (auto& g : g_grp) { q.rr(g.first, gy, g.second, gh, 17, g_t.glass); q.ring(g.first, gy, g.second, gh, 17, g_t.line); }
-    else if (air) { LinearGradientBrush b(PointF(0, g_s.top ? (REAL)H : 0), PointF(0, g_s.top ? 0 : (REAL)H), argb(0, 10, 18, 44), argb(170, 10, 18, 44)); q.g.FillRectangle(&b, 0.f, 0.f, (REAL)W, (REAL)H); }
-    else { Color c = g_t.glass; q.rr(0, 0, W, H, 0, lite ? g_t.solid : argb(228, c.GetR(), c.GetG(), c.GetB())); q.rr(0, g_s.top ? H - 1 : 0, W, 1, 0, g_t.line); }
+    if (isl) for (auto& g : g_grp) { skinGlass(q, g.first, gy, g.second, gh, 17, W); q.ring(g.first, gy, g.second, gh, 17, g_t.line); }
+    else if (air) { COLORREF z = g_t.skin ? SKIN[g_t.skin].d1 : RGB(10, 18, 44); int zr = GetRValue(z), zg = GetGValue(z), zb = GetBValue(z); LinearGradientBrush b(PointF(0, g_s.top ? (REAL)H : 0), PointF(0, g_s.top ? 0 : (REAL)H), argb(0, zr, zg, zb), argb(170, zr, zg, zb)); q.g.FillRectangle(&b, 0.f, 0.f, (REAL)W, (REAL)H); }
+    else { if (lite) q.rr(0, 0, W, H, 0, g_t.solid); else skinGlass(q, 0, 0, W, H, 0, W, 228); q.rr(0, g_s.top ? H - 1 : 0, W, 1, 0, g_t.line); }
     Color ink = air ? argb(255, 255, 255, 255) : g_t.ink, dim = air ? argb(255, 222, 229, 242) : g_t.dim, hov = air ? argb(46, 255, 255, 255) : g_t.hov, acc = air ? argb(255, 255, 255, 255) : g_t.acc; auto text = [&](const ws& s, double x, double y, double w, double h, double px, Color c, bool b, int al) { if (air) q.text(s, x + .6, y + .9, w, h, px, argb(150, 0, 0, 0), b, al); q.text(s, x, y, w, h, px, c, b, al); };
     HWND fg = GetForegroundWindow(); int is = (int)(30 * g_k + .5);
     for (size_t n = 0; n < g_it.size(); n++) {
@@ -203,7 +221,7 @@ static void tipShow() {
 }
 
 // ==================== panele ====================
-enum { A_NONE, A_CLOSE, A_BELL, A_PREV, A_PLAY, A_NEXT, A_CITY, A_CITYX, A_MON, A_WIFI, A_BT, A_DARK, A_NIGHT, A_SHOT, A_WINSET, A_MUTE, A_VOL, A_BRI, A_LOCK, A_SETTINGS, A_TASKMGR, A_TRAY, A_TAB, A_STYLE, A_POS, A_COLOR, A_SHOW, A_AUTO, A_EXIT, A_THEME, A_LANG, A_AD, A_MAIL, A_OK, A_SITE, A_HERO };
+enum { A_NONE, A_CLOSE, A_BELL, A_PREV, A_PLAY, A_NEXT, A_CITY, A_CITYX, A_MON, A_WIFI, A_BT, A_DARK, A_NIGHT, A_SHOT, A_WINSET, A_MUTE, A_VOL, A_BRI, A_LOCK, A_SETTINGS, A_TASKMGR, A_TRAY, A_TAB, A_STYLE, A_POS, A_COLOR, A_SHOW, A_AUTO, A_EXIT, A_THEME, A_LANG, A_AD, A_MAIL, A_OK, A_SITE, A_HERO, A_SKIN };
 struct Zone { double x, y, w, h; int act, arg; }; static std::vector<Zone> g_z; static int g_zhot = -1, g_zfoc = -1, g_zdrag = -1, g_tab = 1, g_month; static double g_pk = 1, g_ph; static int g_px, g_py, g_ax; static bool g_city, g_keys; static ws g_buf;
 static Bitmap* g_back; static RECT g_backAt; static ULONGLONG g_closedAt; static int g_closedP, g_anim;
 struct Ad { std::string id; ws title[NLANG]; std::string icon; }; struct AdRes { Ad ad; Bitmap* pic = 0; }; static AdRes g_ad; static bool g_adBusy;
@@ -293,9 +311,14 @@ static double paintSet(UI& u) {
     G& q = u.q; double x = 20, y = 16, w = 520; if (Bitmap* b = resBmp(3)) q.img(b, x, y, 44); ws nm = APPNAME, by = L" by Paker"; size_t p = nm.find(by); ws a = p == ws::npos ? nm : nm.substr(0, p); double aw = q.tw(a, 19, true); q.text(a, x + 56, y, aw + 4, 26, 19, g_t.ink, true); q.text(L"by Paker", x + 62 + aw, y + 2, 90, 26, 14.5, g_t.dim); q.text(T(L"upiększy pasek zadań (wersja testowa)"), x + 56, y + 25, w - 110, 20, 13, g_t.dim); u.round("M6 6L18 18M18 6L6 18", x + w - 36, y + 3, 36, A_CLOSE, 0, false); y += 60;
     u.btn(T(L"Ustawienia programu"), x, y, 255, 42, A_TAB, 1, g_tab == 1); u.btn(T(L"Ustawienia"), x + 265, y, 255, 42, A_TAB, 0, g_tab == 0); y += 56; auto lab = [&](const wchar_t* s) { q.text(s, x + 2, y, w, 22, 14, g_t.dim, true); y += 26; };
     if (g_tab == 1) {
+        lab(T(L"Motyw")); for (int i = 0; i < NSKIN; i++) { // probka: tlo, wzor i kolor motywu
+            const double W = 80, H = 60; double X = x + i * 88; bool hot = u.zone(X, y, W, H, A_SKIN, i), on = g_s.skin == i; const Skin& s = SKIN[i]; COLORREF a = g_t.dark ? s.d1 : s.l1, b = g_t.dark ? s.d2 : s.l2, c = i ? (g_t.dark ? s.ad : s.al) : ACC[g_s.color];
+            { GraphicsPath p; G::rpath(p, X, y, W, H, 12); LinearGradientBrush z(PointF((REAL)X - 1, 0), PointF((REAL)(X + W + 1), 0), Color(GetRValue(a), GetGValue(a), GetBValue(a)), Color(GetRValue(b), GetGValue(b), GetBValue(b))); q.g.FillPath(&z, &p); } GraphicsState st = q.g.Save(); q.g.TranslateTransform((REAL)X, 0); skinDeco(q, i, g_t.dark, 0, y, W, H, 12, W); q.g.Restore(st);
+            Color k(GetRValue(c), GetGValue(c), GetBValue(c)); if (s.hero) heroPaint(q, X + W / 2, y + 39, 34, s.hero, Pose()); else for (int j = 0; j < 4; j++) q.rr(X + W / 2 - 10 + (j & 1) * 11, y + 11 + (j >> 1) * 11, 9, 9, 2.6, j == 3 ? g_t.ink : k);
+            q.text(skinName(i), X + 4, y + 40, W - 8, 17, q.fit(skinName(i), W - 9, 12.5, true, 8), g_t.ink, true, 1); q.ring(X, y, W, H, 12, on ? k : hot ? g_t.dim : g_t.hov, on ? 2.6 : 1.2); u.focus(X, y, W, H, 12); } y += 72;
         lab(T(L"Styl")); const wchar_t* st[] = { T(L"Wyspy"), T(L"Listwa"), T(L"Bez tła"), T(L"Lekki") }; for (int i = 0; i < 4; i++) u.btn(st[i], x + i * 132.5, y, 122.5, 42, A_STYLE, i, g_s.style == i); y += 54;
-        lab(T(L"Położenie")); u.btn(T(L"Na dole"), x, y, 255, 42, A_POS, 0, !g_s.top); u.btn(T(L"Na górze"), x + 265, y, 255, 42, A_POS, 1, g_s.top != 0); y += 54;
-        lab(T(L"Kolor")); for (int i = 0; i < 5; i++) { double X = x + 4 + i * 54; bool hot = u.zone(X, y, 40, 40, A_COLOR, i); COLORREF c = ACC[i]; q.rr(X, y, 40, 40, 20, Color(GetRValue(c), GetGValue(c), GetBValue(c))); if (g_s.color == i) q.icon(I_CHECK, X + 8, y + 8, 24, i ? Color(255, 255, 255) : g_t.onAcc, false, 3); if (hot || g_s.color == i) q.ring(X - 3, y - 3, 46, 46, 23, g_t.ink, 2); u.focus(X - 2, y - 2, 44, 44, 22); } y += 54;
+        q.text(T(L"Kolor"), x + 267, y, 250, 22, 14, g_t.dim, true); lab(T(L"Położenie")); u.btn(T(L"Na dole"), x, y, 122.5, 42, A_POS, 0, !g_s.top); u.btn(T(L"Na górze"), x + 132.5, y, 122.5, 42, A_POS, 1, g_s.top != 0);
+        for (int i = 0; i < (g_s.skin ? 6 : 5); i++) { double X = x + 268 + i * 43; bool hot = u.zone(X, y + 3, 36, 36, A_COLOR, i), on = i == 5 ? g_s.own : g_s.color == i && !(g_s.skin && g_s.own); COLORREF c = i < 5 ? ACC[i] : g_t.dark ? SKIN[g_s.skin].ad : SKIN[g_s.skin].al; q.rr(X, y + 3, 36, 36, 18, Color(GetRValue(c), GetGValue(c), GetBValue(c))); if (on) q.icon(I_CHECK, X + 7, y + 10, 22, g_t.onAcc, false, 3); if (hot || on) q.ring(X - 3, y, 42, 42, 21, g_t.ink, 2); u.focus(X - 2, y + 1, 40, 40, 20); } y += 54; // szosty kolor: wlasny kolor motywu
         lab(T(L"Na pasku")); struct { int b; const wchar_t* n; } sh[] = { { W_CAP, T(L"Kapsuła") }, { W_WEA, T(L"Pogoda") }, { W_HW, T(L"Sprzęt") }, { W_TRAY, T(L"Ikony") }, { W_DATE, T(L"Data") } }; for (int i = 0; i < 5; i++) u.btn(sh[i].n, x + i * 106, y, 96, 42, A_SHOW, sh[i].b, has(sh[i].b), 0, 13.5); y += 54;
         lab(T(L"Postać na pasku")); const wchar_t* pn[] = { T(L"Bez postaci"), T(L"Wróżka"), L"Paker" }; for (int i = 0; i < 3; i++) { double X = x + i * 176.6; u.btn(pn[i], X, y, 166.6, 42, A_HERO, i, g_s.hero == i); if (i) heroPaint(q, X + 24, y + 40, 38, i, Pose()); } y += 54;
         u.btn(T(L"Uruchamiaj z Windows"), x, y, 255, 42, A_AUTO, 0, autostart(), autostart() ? I_CHECK : 0); u.btn(T(L"Wróć do paska Windows"), x + 265, y, 255, 42, A_EXIT, 0, false); y += 52; q.text(T(L"Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows."), x + 2, y, w, 20, q.fit(T(L"Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows."), w - 4, 13, false), g_t.dim); y += 32;
@@ -341,6 +364,11 @@ static void panelOpen(int p, int cx) {
 static int anchorOf(int t) { for (auto& i : g_it) if (i.t == t) return (int)(g_mon.left + (i.x + i.w / 2) * g_k); return (g_mon.left + g_mon.right) / 2; }
 static void openSettings() { if (g_panel == P_SET) { SetForegroundWindow(g_pan.h); return; } panelOpen(P_SET, (g_mon.left + g_mon.right) / 2); }
 static void restyle() { setTheme(); menuTheme(); place(); panelDraw(true); }
+static bool skinSet(int s) { // motyw Wrozki i Pakera przynosi swoja postac; po powrocie do innego motywu wraca poprzedni wybor. true: postac sie zmienila
+    int was = g_s.hero, a = SKIN[g_s.skin].hero, b = SKIN[s].hero; if (s == g_s.skin) return false;
+    if (b) { if (!a) g_s.heroWas = g_s.hero; g_s.hero = b; } else if (a && g_s.hero == a) g_s.hero = g_s.heroWas;
+    g_s.skin = s; g_s.own = 1; return g_s.hero && g_s.hero != was;
+}
 static void act(const Zone& z) {
     auto cmd = [](const wchar_t* c) { panelClose(); run(c); };
     switch (z.act) {
@@ -348,7 +376,7 @@ static void act(const Zone& z) {
     case A_CITY: if (!g_city) { g_city = true; g_buf = g_s.city; } break; case A_MON: g_month += z.arg; break; case A_WIFI: cmd(g_net == 1 ? L"ms-settings:network-status" : L"ms-availablenetworks:"); break; case A_BT: cmd(L"ms-settings:bluetooth"); break; case A_NIGHT: cmd(L"ms-settings:nightlight"); break; case A_SHOT: panelClose(); run(L"ms-screenclip:"); break; case A_WINSET: cmd(L"ms-settings:"); break;
     case A_DARK: { bool d = !sysDark(); regSet(PERS, L"AppsUseLightTheme", !d); regSet(PERS, L"SystemUsesLightTheme", !d); SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet"); setTheme(); menuTheme(); barDraw(); break; }
     case A_MUTE: g_volFlip++; SetEvent(g_sysEv); break; case A_LOCK: panelClose(); LockWorkStation(); break; case A_SETTINGS: panelClose(); openSettings(); return; case A_TASKMGR: cmd(L"taskmgr.exe"); break;
-    case A_TAB: g_tab = z.arg; break; case A_STYLE: g_s.style = z.arg; saveCfg(); restyle(); return; case A_POS: g_s.top = z.arg; saveCfg(); restyle(); return; case A_COLOR: g_s.color = z.arg; saveCfg(); setTheme(); barDraw(); break; case A_SHOW: g_s.show ^= z.arg; saveCfg(); barDraw(); if (z.arg == W_WEA && has(W_WEA) && !g_s.city.empty()) loadWeather(false); break;
+    case A_TAB: g_tab = z.arg; break; case A_STYLE: g_s.style = z.arg; saveCfg(); restyle(); return; case A_POS: g_s.top = z.arg; saveCfg(); restyle(); return; case A_COLOR: g_s.own = z.arg == 5; if (z.arg < 5) g_s.color = z.arg; saveCfg(); setTheme(); barDraw(); break; case A_SKIN: { bool h = skinSet(z.arg); saveCfg(); setTheme(); barDraw(); if (h) heroPlay(2); break; } case A_SHOW: g_s.show ^= z.arg; saveCfg(); barDraw(); if (z.arg == W_WEA && has(W_WEA) && !g_s.city.empty()) loadWeather(false); break;
     case A_HERO: g_s.hero = z.arg; saveCfg(); barDraw(); if (z.arg) heroPlay(2); break; case A_AUTO: setAutostart(!autostart()); break; case A_EXIT: panelClose(); DestroyWindow(g_main); return; case A_THEME: g_s.theme = z.arg; saveCfg(); setTheme(); menuTheme(); barDraw(); break; case A_LANG: g_s.lang = z.arg; g_lang = z.arg ? z.arg - 1 : sysLang(); saveCfg(); SetWindowTextW(g_pan.h, APPNAME); SetWindowTextW(g_bar.h, APPNAME); barDraw(); break;
     case A_AD: if (!g_ad.ad.id.empty()) run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id)); break; case A_SITE: run(L"https://pakersoft.com/?app=taskbar"); break; case A_MAIL: run(ws(L"https://pakersoft.com/feedback/index.html#app=taskbar&version=" VER L"&platform=Windows&lang=") + (g_lang == L_PL ? L"pl" : L"en")); break;
     } panelDraw();

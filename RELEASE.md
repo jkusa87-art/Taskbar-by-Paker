@@ -1,3 +1,12 @@
+## 0.3.0 (wersja testowa)
+
+- motywy: Klasyczny, Wróżka, Paker, Ocean, Las i Zachód słońca, do wyboru jednym kliknięciem w ustawieniach
+- każdy motyw ma własne tło, wzór i kolor, w wersji jasnej i ciemnej; obejmuje pasek i wszystkie okienka
+- motyw Wróżki i motyw Pakera stawiają na pasku swoją postać, a po zmianie motywu wraca poprzedni wybór
+- w każdym motywie nadal można wybrać inny kolor, styl i położenie paska
+
+Six themes: Classic, Fairy, Paker, Ocean, Forest and Sunset, each with a light and a dark version. The Fairy and Paker themes bring their character to the bar.
+
 ## 0.2.0 (wersja testowa)
 
 - Wróżka i Paker na pasku: postać stoi obok kapsuły, tańczy do muzyki, zasypia przy słabej baterii albo gdy długo nikt nie używa komputera, a po kliknięciu pokazuje, co potrafi

@@ -86,3 +86,8 @@ pamięć|memory|Speicher|mémoire|memoria|memoria|memória|geheugen|paměť|pam�
 Postać na pasku|Character on the bar|Figur auf der Leiste|Personnage sur la barre|Personaje en la barra|Personaggio sulla barra|Personagem na barra|Figuur op de balk|Postava na panelu|Postava na paneli|Персонаж на панелі|Персонаж на панели|Çubuktaki karakter|任务栏角色
 Wróżka|Fairy|Fee|Fée|Hada|Fata|Fada|Fee|Víla|Víla|Фея|Фея|Peri|仙女
 Bez postaci|No character|Keine Figur|Sans personnage|Sin personaje|Nessun personaggio|Sem personagem|Geen figuur|Bez postavy|Bez postavy|Без персонажа|Без персонажа|Karakter yok|无角色
+Motyw|Theme|Design|Thème|Tema|Tema|Tema|Thema|Motiv|Motív|Тема|Тема|Tema|主题
+Klasyczny|Classic|Klassisch|Classique|Clásico|Classico|Clássico|Klassiek|Klasický|Klasický|Класична|Классическая|Klasik|经典
+Ocean|Ocean|Ozean|Océan|Océano|Oceano|Oceano|Oceaan|Oceán|Oceán|Океан|Океан|Okyanus|海洋
+Las|Forest|Wald|Forêt|Bosque|Bosco|Floresta|Bos|Les|Les|Ліс|Лес|Orman|森林
+Zachód słońca|Sunset|Abendrot|Couchant|Atardecer|Tramonto|Pôr do sol|Avondrood|Západ slunce|Západ slnka|Захід сонця|Закат|Gün batımı|日落

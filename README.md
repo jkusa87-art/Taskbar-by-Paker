@@ -60,7 +60,8 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 
 ## Co potrafi
 
-- cztery style: Wyspy, Listwa, Bez tła i Lekki (bez przezroczystości, dla słabszych komputerów); pięć kolorów, jasny i ciemny motyw, pasek na dole albo na górze
+- sześć motywów: Klasyczny, Wróżka, Paker, Ocean, Las i Zachód słońca; każdy ma wersję jasną i ciemną, a motyw Wróżki i Pakera stawia na pasku swoją postać
+- cztery style: Wyspy, Listwa, Bez tła i Lekki (bez przezroczystości, dla słabszych komputerów); pięć kolorów, jasny i ciemny tryb, pasek na dole albo na górze
 - kapsuła na środku pokazuje, co teraz gra, z pauzą i następnym utworem; kółko myszy nad paskiem zmienia głośność
 - panel dnia: zegar, muzyka, pogoda i kalendarz
 - szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada

@@ -60,7 +60,8 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 ## What it does
 
-- four styles: Islands, Strip, No background and Lightweight (no transparency, for slower computers); five colors, light and dark theme, bar at the bottom or top
+- six themes: Classic, Fairy, Paker, Ocean, Forest and Sunset; each has a light and a dark version, and the Fairy and Paker themes put their character on the bar
+- four styles: Islands, Strip, No background and Lightweight (no transparency, for slower computers); five colors, light and dark mode, bar at the bottom or top
 - a capsule in the middle shows what is playing, with pause and next; the mouse wheel over the bar changes the volume
 - day panel: clock, music, weather and calendar
 - quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock

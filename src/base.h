@@ -39,7 +39,7 @@ using std::max; using std::min;
 #include "paker-wersja.h"
 typedef std::wstring ws;
 using namespace Gdiplus;
-#define VER L"0.2.0"
+#define VER L"0.3.0"
 
 // ---------- jezyki ----------
 enum { L_PL, L_EN, NLANG = 14 };
@@ -84,14 +84,23 @@ static void regSet(const wchar_t* k, const wchar_t* v, DWORD d) { RegSetKeyValue
 // ---------- ustawienia ----------
 enum { ST_ISL, ST_BAR, ST_AIR, ST_LITE };
 enum { W_CAP = 1, W_WEA = 2, W_HW = 4, W_TRAY = 8, W_DATE = 16 };
+struct Skin { COLORREF d1, d2, l1, l2, ad, al; int hero; }; // motyw: tlo ciemne (dwa kolory przejscia), jasne, kolor wyrozniony w ciemnym i jasnym, postac
+enum { SK_CLASSIC, SK_FAIRY, SK_PAKER, SK_OCEAN, SK_FOREST, SK_SUNSET, NSKIN };
+static const Skin SKIN[NSKIN] = {
+    { RGB(24, 31, 48), RGB(24, 31, 48), RGB(250, 252, 255), RGB(250, 252, 255), RGB(232, 115, 12), RGB(232, 115, 12), 0 },
+    { RGB(50, 26, 78), RGB(28, 22, 62), RGB(247, 238, 255), RGB(255, 243, 226), RGB(244, 180, 58), RGB(132, 56, 184), 1 },
+    { RGB(40, 40, 43), RGB(24, 24, 26), RGB(243, 242, 240), RGB(229, 228, 226), RGB(247, 128, 24), RGB(190, 76, 8), 2 },
+    { RGB(8, 50, 78), RGB(6, 34, 62), RGB(228, 244, 252), RGB(222, 238, 250), RGB(64, 200, 226), RGB(0, 104, 146), 0 },
+    { RGB(20, 52, 38), RGB(14, 36, 32), RGB(236, 247, 235), RGB(226, 240, 230), RGB(134, 212, 100), RGB(36, 116, 48), 0 },
+    { RGB(82, 28, 56), RGB(42, 24, 66), RGB(255, 238, 226), RGB(252, 230, 240), RGB(255, 136, 98), RGB(190, 54, 66), 0 } };
 struct Settings {
-    int style = ST_ISL, theme = 0, top = 0, color = 0, show = W_CAP | W_WEA | W_HW | W_TRAY | W_DATE, lang = 0, ad = 0, autoSet = 0, hero = 0; bool first = true, pinned = false;
+    int style = ST_ISL, theme = 0, top = 0, color = 0, show = W_CAP | W_WEA | W_HW | W_TRAY | W_DATE, lang = 0, ad = 0, autoSet = 0, hero = 0, skin = 0, own = 1, heroWas = 0; bool first = true, pinned = false;
     ws city; std::string lat, lon; std::vector<ws> pins; // przypiete: sciezka skrotu, programu albo shell:AppsFolder\...
 };
 static Settings g_s;
 static void saveCfg() {
     std::string o; auto n = [&](const char* k, int v) { o += k; o += "=" + std::to_string(v) + "\n"; };
-    n("style", g_s.style); n("theme", g_s.theme); n("top", g_s.top); n("color", g_s.color); n("show", g_s.show); n("lang", g_s.lang); n("ad", g_s.ad); n("hero", g_s.hero); n("auto", g_s.autoSet); n("pinned", g_s.pinned);
+    n("style", g_s.style); n("theme", g_s.theme); n("top", g_s.top); n("color", g_s.color); n("show", g_s.show); n("lang", g_s.lang); n("ad", g_s.ad); n("hero", g_s.hero); n("skin", g_s.skin); n("own", g_s.own); n("herowas", g_s.heroWas); n("auto", g_s.autoSet); n("pinned", g_s.pinned);
     o += "city=" + u8(g_s.city) + "\nlat=" + g_s.lat + "\nlon=" + g_s.lon + "\n"; for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
     writeFile(dataDir() + L"\\settings.txt", o);
 }
@@ -104,7 +113,7 @@ static void loadCfg() {
         std::string l = d.substr(p, e - p); p = e + 1; if (!l.empty() && l.back() == '\r') l.pop_back(); size_t q = l.find('='); if (q == std::string::npos) continue;
         std::string k = l.substr(0, q), v = l.substr(q + 1); int i = atoi(v.c_str());
         if (k == "style") g_s.style = lim(i, 3); else if (k == "theme") g_s.theme = lim(i, 2); else if (k == "top") g_s.top = i != 0; else if (k == "color") g_s.color = lim(i, 4); else if (k == "show") g_s.show = i & 31;
-        else if (k == "lang") g_s.lang = lim(i, NLANG); else if (k == "ad") g_s.ad = lim(i, 1 << 30); else if (k == "hero") g_s.hero = lim(i, 2); else if (k == "auto") g_s.autoSet = i != 0; else if (k == "pinned") g_s.pinned = i != 0;
+        else if (k == "lang") g_s.lang = lim(i, NLANG); else if (k == "ad") g_s.ad = lim(i, 1 << 30); else if (k == "hero") g_s.hero = lim(i, 2); else if (k == "skin") g_s.skin = lim(i, NSKIN - 1); else if (k == "own") g_s.own = i != 0; else if (k == "herowas") g_s.heroWas = lim(i, 2); else if (k == "auto") g_s.autoSet = i != 0; else if (k == "pinned") g_s.pinned = i != 0;
         else if (k == "city") g_s.city = u16(v); else if (k == "lat" && numOk(v)) g_s.lat = v; else if (k == "lon" && numOk(v)) g_s.lon = v; else if (k == "pin" && !v.empty()) g_s.pins.push_back(u16(v));
     }
 }
@@ -268,7 +277,7 @@ static Bitmap* getIcon(const ws& path, int size) {
 }
 
 // ---------- rysowanie: jednostki logiczne, skala w Graphics ----------
-struct Theme { Color ink, dim, glass, solid, tile, line, hov, acc, onAcc; bool dark; }; static Theme g_t;
+struct Theme { Color ink, dim, glass, solid, tile, line, hov, acc, onAcc; bool dark; int skin; Color glass2; }; static Theme g_t;
 static const COLORREF ACC[] = { RGB(232, 115, 12), RGB(37, 99, 201), RGB(192, 42, 107), RGB(15, 124, 128), RGB(106, 75, 196) };
 static const wchar_t* PERS = L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
 static Color argb(int a, int r, int g, int b) { return Color((BYTE)a, (BYTE)r, (BYTE)g, (BYTE)b); }
@@ -276,9 +285,13 @@ static bool sysDark() { return !regDw(PERS, L"AppsUseLightTheme", 1); }
 static bool highContrast() { HIGHCONTRASTW h = { sizeof h, 0, 0 }; return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof h, &h, 0) && (h.dwFlags & HCF_HIGHCONTRASTON); }
 static void setTheme() {
     bool d = g_s.theme == 2 || (!g_s.theme && sysDark()); COLORREF a = ACC[g_s.color]; bool lite = g_s.style == ST_LITE;
-    if (d) g_t = { argb(255, 243, 245, 250), argb(255, 179, 189, 208), argb(205, 24, 31, 48), argb(255, 28, 36, 54), argb(24, 255, 255, 255), argb(46, 255, 255, 255), argb(34, 255, 255, 255), Color(), Color(), true };
-    else g_t = { argb(255, 29, 36, 51), argb(255, 70, 81, 106), argb(205, 250, 252, 255), argb(255, 245, 247, 251), argb(lite ? 255 : 165, 255, 255, 255), argb(lite ? 40 : 215, lite ? 40 : 255, lite ? 55 : 255, lite ? 90 : 255), argb(26, 30, 45, 80), Color(), Color(), false };
-    if (highContrast()) { auto c = [](int i) { COLORREF x = GetSysColor(i); return Color(GetRValue(x), GetGValue(x), GetBValue(x)); }; g_t.ink = g_t.dim = g_t.line = c(COLOR_WINDOWTEXT); g_t.glass = g_t.solid = c(COLOR_WINDOW); g_t.tile = argb(0, 0, 0, 0); a = GetSysColor(COLOR_HIGHLIGHT); }
+    if (d) g_t = { argb(255, 243, 245, 250), argb(255, 179, 189, 208), argb(205, 24, 31, 48), argb(255, 28, 36, 54), argb(24, 255, 255, 255), argb(46, 255, 255, 255), argb(34, 255, 255, 255), Color(), Color(), true, 0, Color() };
+    else g_t = { argb(255, 29, 36, 51), argb(255, 70, 81, 106), argb(205, 250, 252, 255), argb(255, 245, 247, 251), argb(lite ? 255 : 165, 255, 255, 255), argb(lite ? 40 : 215, lite ? 40 : 255, lite ? 55 : 255, lite ? 90 : 255), argb(26, 30, 45, 80), Color(), Color(), false, 0, Color() };
+    if (g_s.skin && !highContrast()) { // motyw zmienia tlo, linie i kolor wyrozniony; napisy zostaja takie same, wiec sa czytelne
+        const Skin& s = SKIN[g_s.skin]; COLORREF x = d ? s.d1 : s.l1, y = d ? s.d2 : s.l2; if (g_s.own) a = d ? s.ad : s.al; auto up = [&](int v) { return d ? v + 5 : v; };
+        g_t.skin = g_s.skin; g_t.glass = argb(d ? 214 : 218, GetRValue(x), GetGValue(x), GetBValue(x)); g_t.glass2 = argb(d ? 214 : 218, GetRValue(y), GetGValue(y), GetBValue(y)); g_t.solid = argb(255, up(GetRValue(x)), up(GetGValue(x)), up(GetBValue(x))); if (!lite) g_t.line = argb(d ? 84 : 110, GetRValue(a), GetGValue(a), GetBValue(a));
+    } else g_t.glass2 = g_t.glass;
+    if (highContrast()) { auto c = [](int i) { COLORREF x = GetSysColor(i); return Color(GetRValue(x), GetGValue(x), GetBValue(x)); }; g_t.ink = g_t.dim = g_t.line = c(COLOR_WINDOWTEXT); g_t.glass = g_t.glass2 = g_t.solid = c(COLOR_WINDOW); g_t.tile = argb(0, 0, 0, 0); a = GetSysColor(COLOR_HIGHLIGHT); }
     g_t.acc = Color(GetRValue(a), GetGValue(a), GetBValue(a)); g_t.onAcc = (GetRValue(a) * 299 + GetGValue(a) * 587 + GetBValue(a) * 114) / 1000 > 135 ? Color(29, 18, 6) : Color(255, 255, 255);
 }
 static int CALLBACK hasFont(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM l) { *(bool*)l = true; return 0; }
