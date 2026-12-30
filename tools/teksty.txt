@@ -83,3 +83,6 @@ Zrzut ekranu|Screenshot|Bildschirmfoto|Capture d’écran|Captura de pantalla|Ca
 Zły: zrób kopię danych|Bad: back up your data|Schlecht: Daten sichern|Mauvais : sauvegardez|Malo: haz una copia|Scadente: fai un backup|Ruim: faça backup|Slecht: maak een back-up|Špatný: zálohujte data|Zlý: zálohujte dáta|Поганий: зробіть копію|Плохое: сделайте копию|Kötü: yedek alın|较差：请备份数据
 pamięć|memory|Speicher|mémoire|memoria|memoria|memória|geheugen|paměť|pamäť|пам’ять|память|bellek|内存
 Śnieg|Snow|Schnee|Neige|Nieve|Neve|Neve|Sneeuw|Sníh|Sneh|Сніг|Снег|Kar|雪
+Postać na pasku|Character on the bar|Figur auf der Leiste|Personnage sur la barre|Personaje en la barra|Personaggio sulla barra|Personagem na barra|Figuur op de balk|Postava na panelu|Postava na paneli|Персонаж на панелі|Персонаж на панели|Çubuktaki karakter|任务栏角色
+Wróżka|Fairy|Fee|Fée|Hada|Fata|Fada|Fee|Víla|Víla|Фея|Фея|Peri|仙女
+Bez postaci|No character|Keine Figur|Sans personnage|Sin personaje|Nessun personaggio|Sem personagem|Geen figuur|Bez postavy|Bez postavy|Без персонажа|Без персонажа|Karakter yok|无角色

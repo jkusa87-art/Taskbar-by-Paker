@@ -85,13 +85,13 @@ static void regSet(const wchar_t* k, const wchar_t* v, DWORD d) { RegSetKeyValue
 enum { ST_ISL, ST_BAR, ST_AIR, ST_LITE };
 enum { W_CAP = 1, W_WEA = 2, W_HW = 4, W_TRAY = 8, W_DATE = 16 };
 struct Settings {
-    int style = ST_ISL, theme = 0, top = 0, color = 0, show = W_CAP | W_WEA | W_HW | W_TRAY | W_DATE, lang = 0, ad = 0, autoSet = 0; bool first = true, pinned = false;
+    int style = ST_ISL, theme = 0, top = 0, color = 0, show = W_CAP | W_WEA | W_HW | W_TRAY | W_DATE, lang = 0, ad = 0, autoSet = 0, hero = 0; bool first = true, pinned = false;
     ws city; std::string lat, lon; std::vector<ws> pins; // przypiete: sciezka skrotu, programu albo shell:AppsFolder\...
 };
 static Settings g_s;
 static void saveCfg() {
     std::string o; auto n = [&](const char* k, int v) { o += k; o += "=" + std::to_string(v) + "\n"; };
-    n("style", g_s.style); n("theme", g_s.theme); n("top", g_s.top); n("color", g_s.color); n("show", g_s.show); n("lang", g_s.lang); n("ad", g_s.ad); n("auto", g_s.autoSet); n("pinned", g_s.pinned);
+    n("style", g_s.style); n("theme", g_s.theme); n("top", g_s.top); n("color", g_s.color); n("show", g_s.show); n("lang", g_s.lang); n("ad", g_s.ad); n("hero", g_s.hero); n("auto", g_s.autoSet); n("pinned", g_s.pinned);
     o += "city=" + u8(g_s.city) + "\nlat=" + g_s.lat + "\nlon=" + g_s.lon + "\n"; for (auto& p : g_s.pins) o += "pin=" + u8(p) + "\n";
     writeFile(dataDir() + L"\\settings.txt", o);
 }
@@ -104,7 +104,7 @@ static void loadCfg() {
         std::string l = d.substr(p, e - p); p = e + 1; if (!l.empty() && l.back() == '\r') l.pop_back(); size_t q = l.find('='); if (q == std::string::npos) continue;
         std::string k = l.substr(0, q), v = l.substr(q + 1); int i = atoi(v.c_str());
         if (k == "style") g_s.style = lim(i, 3); else if (k == "theme") g_s.theme = lim(i, 2); else if (k == "top") g_s.top = i != 0; else if (k == "color") g_s.color = lim(i, 4); else if (k == "show") g_s.show = i & 31;
-        else if (k == "lang") g_s.lang = lim(i, NLANG); else if (k == "ad") g_s.ad = lim(i, 1 << 30); else if (k == "auto") g_s.autoSet = i != 0; else if (k == "pinned") g_s.pinned = i != 0;
+        else if (k == "lang") g_s.lang = lim(i, NLANG); else if (k == "ad") g_s.ad = lim(i, 1 << 30); else if (k == "hero") g_s.hero = lim(i, 2); else if (k == "auto") g_s.autoSet = i != 0; else if (k == "pinned") g_s.pinned = i != 0;
         else if (k == "city") g_s.city = u16(v); else if (k == "lat" && numOk(v)) g_s.lat = v; else if (k == "lon" && numOk(v)) g_s.lon = v; else if (k == "pin" && !v.empty()) g_s.pins.push_back(u16(v));
     }
 }

@@ -3,7 +3,7 @@
 #include "sys.h"
 #define APPNAME T(L"Pasek Zadań by Paker")
 
-static Layer g_bar, g_pan, g_tip; static double g_k = 1; static RECT g_mon, g_work; static UINT g_tbCreated; static bool g_full; static HMODULE g_ux;
+static Layer g_bar, g_pan, g_tip, g_her; static double g_k = 1; static RECT g_mon, g_work; static UINT g_tbCreated; static bool g_full; static HMODULE g_ux;
 static double BH() { return g_s.style == ST_ISL ? 60 : 50; }
 static bool has(int w) { return (g_s.show & w) != 0; }
 static ws timeText() { wchar_t b[64] = L""; GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, 0, 0, b, 64); return b; }
@@ -22,7 +22,7 @@ static void menuTheme() { // menu systemowe w kolorze programu
 }
 
 // ==================== pasek ====================
-enum { B_NONE, B_START, B_TASK, B_MORE, B_CAP, B_PLAY, B_NEXT, B_TRAY, B_TRAYMORE, B_WEA, B_HW, B_QUICK, B_CLOCK };
+enum { B_NONE, B_START, B_TASK, B_MORE, B_CAP, B_PLAY, B_NEXT, B_TRAY, B_TRAYMORE, B_WEA, B_HW, B_QUICK, B_CLOCK, B_HERO };
 struct It { int t, i; double x, w; };
 static std::vector<It> g_it; static std::vector<std::pair<double, double>> g_grp; static int g_hot = -1, g_down = -1; static ULONGLONG g_volUntil; static size_t g_shown; static HWND g_lastFg;
 enum { P_NONE, P_DAY, P_QUICK, P_HW, P_TRAY, P_SET }; static int g_panel;
@@ -47,11 +47,13 @@ static void barLayout(G& q, double W) {
     for (size_t i = 0; i < g_shown; i++) { l.push_back({ B_TASK, (int)i, lx, cell }); lx += cell + gap; }
     if (g_shown < n) { l.push_back({ B_MORE, 0, lx, cell }); lx += cell + gap; }
     double le = lx - gap + pad; g_grp.push_back({ m, le - m });
+    double hw = g_s.hero ? 48 : 0; bool stands = false; // miejsce dla postaci obok kapsuly
     if (has(W_CAP)) { // kapsula na srodku; gdy brakuje miejsca, najpierw sie zweza, potem znika
-        Media md = media(); bool vol = GetTickCount64() < g_volUntil; ws t = md.on && !vol ? (md.artist.empty() ? md.title : md.title + L" · " + md.artist) : dayText(); double ctl = md.on && !vol ? 34 * 2 : 0, tw = vol ? 150 : min(230., q.tw(t, 14, true)), w = 14 + 20 + 9 + tw + (ctl ? 6 + ctl : 12), a = le + (isl ? 10 : 6), b = rx - (isl ? 10 : 6);
+        Media md = media(); bool vol = GetTickCount64() < g_volUntil; ws t = md.on && !vol ? (md.artist.empty() ? md.title : md.title + L" · " + md.artist) : dayText(); double ctl = md.on && !vol ? 34 * 2 : 0, tw = vol ? 150 : min(230., q.tw(t, 14, true)), w = hw + 14 + 20 + 9 + tw + (ctl ? 6 + ctl : 12), a = le + (isl ? 10 : 6), b = rx - (isl ? 10 : 6);
         if (b - a < w) { tw -= w - (b - a); w = b - a; }
-        if (tw >= 60) { double cx = max(a, min(b - w, (W - w) / 2)); l.push_back({ B_CAP, 0, cx, w - ctl - (ctl ? 4 : 0) }); if (ctl) { l.push_back({ B_PLAY, 0, cx + w - ctl - 4, 34 }); l.push_back({ B_NEXT, 0, cx + w - 34 - 4, 34 }); } g_grp.push_back({ cx, w }); }
+        if (tw >= 60) { double cx = max(a, min(b - w, (W - w) / 2)); if (hw > 0) { l.push_back({ B_HERO, 0, cx + 2, hw - 4 }); stands = true; } l.push_back({ B_CAP, 0, cx + hw, w - hw - ctl - (ctl ? 4 : 0) }); if (ctl) { l.push_back({ B_PLAY, 0, cx + w - ctl - 4, 34 }); l.push_back({ B_NEXT, 0, cx + w - 34 - 4, 34 }); } g_grp.push_back({ cx, w }); }
     }
+    if (hw > 0 && !stands && rx - le > hw + 24) { double cx = max(le + 10, min(rx - 10 - hw, (W - hw) / 2)); l.push_back({ B_HERO, 0, cx + 2, hw - 4 }); g_grp.push_back({ cx, hw }); }
     g_grp.push_back({ rx, W - m - rx }); g_it = l; g_it.insert(g_it.end(), r.begin(), r.end());
 }
 static double g_dragX = -1; static int g_dragI = -1;
@@ -64,6 +66,27 @@ static void taskIcon(G& q, Bitmap* b, double x, double y, double z, bool dark) {
     q.rr(x, y, z, z, 8, dark ? argb(238, 255, 255, 255) : argb(230, 38, 48, 70)); q.pix(b, x + z * .12, y + z * .12, z * .76);
 }
 static void trayIcon(G& q, const TIcon& t, double x, double y, double s, Color ink, bool dark) { if (t.mono == (dark ? -1 : 1)) q.mono(t.bmp, x, y, s, ink); else q.pix(t.bmp, x, y, s, true); }
+// ---------- Wrozka i Paker na pasku ----------
+// Osobne male okno nad paskiem: animacja nie odswieza calego paska, a klikniecia przechodza do paska pod spodem.
+static Bitmap* resBmp(int id);
+enum { H_IDLE, H_DANCE, H_ACT, H_SLEEP }; struct Pose { int f = 0; double dx = 0, dy = 0, rot = 0, sq = 1, zz = -1; bool flip = false; };
+static ULONGLONG g_heroUntil, g_heroNext; static int g_heroKind = 2;
+static Pose heroPose(int mode, double t, int kind = 2) { // t: sekundy od poczatku
+    Pose p; const double PI = 3.14159265;
+    if (mode == H_DANCE) { double b = t * 2; int n = (int)b; double f = b - n; p.f = n % 2; p.flip = n / 4 % 2; p.dy = -5 * sin(PI * f); p.rot = 7 * sin(PI * b); p.sq = 1 - .06 * (1 - sin(PI * f)); }
+    if (mode == H_ACT) { double f = min(1., t / 1.5); p.f = kind; p.dy = -8 * sin(PI * f); if (kind == 3) { p.dx = 8 * sin(2 * PI * f); p.flip = f > .25 && f < .75; } else p.rot = 5 * sin(4 * PI * f); }
+    if (mode == H_SLEEP) { p.rot = 90; p.zz = fmod(t / 3, 1); }
+    return p;
+}
+static void heroPaint(G& q, double cx, double base, double s, int who, const Pose& p) { // cx, base: miejsce miedzy stopami
+    Bitmap* b = resBmp(4); if (!b || who < 1 || who > 2) return; const int W = 136, H = 120; double w = s * W / H, y = base + p.dy; int row = who == 1 ? 1 : 0;
+    if (!p.rot || p.zz < 0) { double z = 1 + p.dy / 24; SolidBrush d(argb(60, 0, 0, 0)); q.g.FillEllipse(&d, RectF((REAL)(cx + p.dx - 13 * z), (REAL)(base - 2.5), (REAL)(26 * z), 4)); }
+    GraphicsState st = q.g.Save(); q.g.TranslateTransform((REAL)(cx + p.dx), (REAL)y); if (p.zz >= 0) q.g.TranslateTransform((REAL)(-s * .5), (REAL)(-s * .27)); q.g.RotateTransform((REAL)p.rot); q.g.ScaleTransform((REAL)(p.flip ? -1 : 1), (REAL)p.sq);
+    q.g.DrawImage(b, RectF((REAL)(-w / 2), (REAL)-s, (REAL)w, (REAL)s), (REAL)(p.f * W), (REAL)(row * H), (REAL)W, (REAL)H, UnitPixel); q.g.Restore(st);
+    if (p.zz >= 0) for (int i = 0; i < 2; i++) { double f = fmod(p.zz + i * .5, 1), px = 9 + 4 * f, X = cx + s * .16 + 5 * f, Y = base - s * .56 - 10 * f; int a = (int)(255 * sin(3.14159 * f)); q.text(L"z", X + .8, Y - px / 2 + .8, 16, 16, px, argb(a / 2, 0, 0, 0), true); q.text(L"z", X, Y - px / 2, 16, 16, px, argb(a, 255, 206, 140), true); }
+}
+static double heroBase() { bool isl = g_s.style == ST_ISL; return isl ? (g_s.top ? 8 : 4) + 48 - 4 : BH() - 4; } // od gory paska
+static double heroSize() { return g_s.top ? 42 : 50; }
 static void barPaint(G& q, double W, double H) {
     bool isl = g_s.style == ST_ISL, air = g_s.style == ST_AIR, lite = g_s.style == ST_LITE; double gy = isl ? (g_s.top ? 8 : 4) : 0, gh = isl ? 48 : H, cy = gy + gh / 2;
     barLayout(q, W); q.rr(0, 0, W, H, 0, argb(1, 0, 0, 0)); // prawie niewidoczne tlo, zeby prawy przycisk dzialal na calym pasku
@@ -105,13 +128,37 @@ static bool g_test; // uruchomiony z /test: zapisuje polozenie elementow dla tes
 static void testLayout() {
     std::string o; for (auto& i : g_it) { int x = (int)(g_mon.left + (i.x + i.w / 2) * g_k), y = (int)(g_s.top ? g_mon.top + BH() / 2 * g_k : g_mon.bottom - BH() / 2 * g_k); o += std::to_string(i.t) + "|" + std::to_string(x) + "|" + std::to_string(y) + "|" + (i.t == B_TASK ? std::to_string(g_tasks[i.i].w.size()) + "|" + u8(g_tasks[i.i].name) + "|" + u8(g_tasks[i.i].key) : i.t == B_TRAY ? "0|" + u8(tipLine(g_tray[i.i].tip)) : "") + "\n"; } writeFile(dataDir() + L"\\uklad.txt", o);
 }
+static void heroDraw();
 static void barDraw() {
     if (!g_bar.h) return;
     int w = g_mon.right - g_mon.left, h = (int)(BH() * g_k + .5); if (!g_bar.size(w, h)) return;
-    g_bar.draw(g_k, [&](G& q) { barPaint(q, w / g_k, h / g_k); }); g_bar.show(g_mon.left, g_s.top ? g_mon.top : g_mon.bottom - h); if (g_test) testLayout();
+    g_bar.draw(g_k, [&](G& q) { barPaint(q, w / g_k, h / g_k); }); g_bar.show(g_mon.left, g_s.top ? g_mon.top : g_mon.bottom - h); if (g_test) testLayout(); heroDraw();
 }
 static ws barSig() { // rysujemy tylko wtedy, gdy cos widocznego sie zmienilo
     Media m = media(); SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); return timeText() + shortDate() + m.title + m.artist + std::to_wstring(m.on * 2 + m.play) + L"|" + std::to_wstring(has(W_HW) ? max((int)g_cpu, (int)g_ram) : 0) + L"|" + std::to_wstring(g_vol) + L"," + std::to_wstring(g_mut) + L"," + std::to_wstring(g_net) + L"," + std::to_wstring(p.BatteryLifePercent) + L"," + std::to_wstring(p.ACLineStatus) + L"," + std::to_wstring(GetTickCount64() < g_volUntil);
+}
+static bool heroStill() { BOOL a = TRUE; SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &a, 0); SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); return !a || g_s.style == ST_LITE || (p.SystemStatusFlag & 1); } // bez ruchu: animacje wylaczone w Windows, styl Lekki, oszczedzanie baterii
+static int heroMode() {
+    if (GetTickCount64() < g_heroUntil) return H_ACT;
+    Media m = media(); if (m.on && m.play) return H_DANCE;
+    SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); if (!(p.BatteryFlag & 128) && p.BatteryLifePercent <= 15 && p.ACLineStatus != 1) return H_SLEEP;
+    LASTINPUTINFO i = { sizeof i, 0 }; return GetLastInputInfo(&i) && GetTickCount() - i.dwTime > 300000 ? H_SLEEP : H_IDLE;
+}
+static void heroDraw() {
+    static int mode = -1; static ULONGLONG t0; static UINT every; if (!g_her.h) return;
+    It* it = 0; for (auto& i : g_it) if (i.t == B_HERO) it = &i;
+    if (!g_s.hero || !it || g_full) { ShowWindow(g_her.h, SW_HIDE); if (every) KillTimer(g_main, 5); every = 0; mode = -1; return; }
+    int m = heroMode(); ULONGLONG now = GetTickCount64(); if (m != mode) { mode = m; t0 = now; } bool still = heroStill();
+    const double W = 84, up = g_s.top ? 0 : 22, H = BH() + up; if (!g_her.size((int)(W * g_k + .5), (int)(H * g_k + .5))) return;
+    Pose p = still && m != H_SLEEP ? Pose() : heroPose(m, still ? 1 : (now - t0) / 1000., g_heroKind); if (still && m == H_DANCE) p.f = 1; if (still && m == H_ACT) p.f = g_heroKind;
+    g_her.draw(g_k, [&](G& q) { heroPaint(q, W / 2, up + heroBase(), heroSize(), g_s.hero, p); });
+    g_her.show((int)(g_mon.left + (it->x + it->w / 2 - W / 2) * g_k), g_s.top ? g_mon.top : g_mon.bottom - g_her.ht); if (!IsWindowVisible(g_her.h)) SetWindowPos(g_her.h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    UINT e = m == H_IDLE || (still && m != H_ACT) ? 0 : m == H_SLEEP ? 120 : 45; if (e != every) { if (e) SetTimer(g_main, 5, e, 0); else KillTimer(g_main, 5); every = e; }
+}
+static void heroPlay(int kind) { g_heroKind = kind; g_heroUntil = GetTickCount64() + 1500; heroDraw(); }
+static void heroTick() { // raz na sekunde: zmiana nastroju, a co jakis czas drobny ruch
+    if (!g_s.hero || g_full) return;
+    static int was = -1; int m = heroMode(); ULONGLONG t = GetTickCount64(); if (m != H_IDLE) g_heroNext = t + 25000; else if (t > g_heroNext) { g_heroNext = t + 20000 + t % 25000; if (!heroStill()) { heroPlay(1 + (int)(t / 7 % 3)); return; } } if (m != was) { was = m; heroDraw(); }
 }
 static void barMaybe() { static ws was; ws s = barSig(); if (s != was) { was = s; barDraw(); } }
 static UINT_PTR direct(DWORD msg, APPBARDATA& a) { // na chwile oddaje pierwszenstwo prawdziwemu oknu paska, zeby zgloszenie trafilo prosto do Eksploratora
@@ -143,7 +190,7 @@ static ws tipText(const It& i) {
     switch (i.t) {
     case B_START: return T(L"Start"); case B_TASK: { auto& t = g_tasks[i.i]; return t.w.size() == 1 ? titleOf(t.w[0]) : t.w.empty() ? t.name : t.name + L" (" + std::to_wstring(t.w.size()) + L")"; }
     case B_TRAY: return g_tray[i.i].tip; case B_TRAYMORE: return T(L"Ikony programów"); case B_CAP: { Media m = media(); return m.on ? m.title + (m.artist.empty() ? L"" : L" · " + m.artist) : dayText(); } case B_PLAY: return media().play ? T(L"Wstrzymaj") : T(L"Odtwórz"); case B_NEXT: return T(L"Następny");
-    case B_WEA: return g_wea.city + L", " + weaName(g_wea.code); case B_HW: return ws(T(L"Procesor")) + L" " + std::to_wstring(g_cpu) + L"%, " + T(L"pamięć") + L" " + std::to_wstring(g_ram) + L"%"; case B_QUICK: return T(L"Szybkie ustawienia"); case B_CLOCK: return dayText();
+    case B_WEA: return g_wea.city + L", " + weaName(g_wea.code); case B_HW: return ws(T(L"Procesor")) + L" " + std::to_wstring(g_cpu) + L"%, " + T(L"pamięć") + L" " + std::to_wstring(g_ram) + L"%"; case B_QUICK: return T(L"Szybkie ustawienia"); case B_CLOCK: return dayText(); case B_HERO: return g_s.hero == 1 ? T(L"Wróżka") : L"Paker";
     } return L"";
 }
 static void tipShow() {
@@ -156,7 +203,7 @@ static void tipShow() {
 }
 
 // ==================== panele ====================
-enum { A_NONE, A_CLOSE, A_BELL, A_PREV, A_PLAY, A_NEXT, A_CITY, A_CITYX, A_MON, A_WIFI, A_BT, A_DARK, A_NIGHT, A_SHOT, A_WINSET, A_MUTE, A_VOL, A_BRI, A_LOCK, A_SETTINGS, A_TASKMGR, A_TRAY, A_TAB, A_STYLE, A_POS, A_COLOR, A_SHOW, A_AUTO, A_EXIT, A_THEME, A_LANG, A_AD, A_MAIL, A_OK, A_SITE };
+enum { A_NONE, A_CLOSE, A_BELL, A_PREV, A_PLAY, A_NEXT, A_CITY, A_CITYX, A_MON, A_WIFI, A_BT, A_DARK, A_NIGHT, A_SHOT, A_WINSET, A_MUTE, A_VOL, A_BRI, A_LOCK, A_SETTINGS, A_TASKMGR, A_TRAY, A_TAB, A_STYLE, A_POS, A_COLOR, A_SHOW, A_AUTO, A_EXIT, A_THEME, A_LANG, A_AD, A_MAIL, A_OK, A_SITE, A_HERO };
 struct Zone { double x, y, w, h; int act, arg; }; static std::vector<Zone> g_z; static int g_zhot = -1, g_zfoc = -1, g_zdrag = -1, g_tab = 1, g_month; static double g_pk = 1, g_ph; static int g_px, g_py, g_ax; static bool g_city, g_keys; static ws g_buf;
 static Bitmap* g_back; static RECT g_backAt; static ULONGLONG g_closedAt; static int g_closedP, g_anim;
 struct Ad { std::string id; ws title[NLANG]; std::string icon; }; struct AdRes { Ad ad; Bitmap* pic = 0; }; static AdRes g_ad; static bool g_adBusy;
@@ -250,6 +297,7 @@ static double paintSet(UI& u) {
         lab(T(L"Położenie")); u.btn(T(L"Na dole"), x, y, 255, 42, A_POS, 0, !g_s.top); u.btn(T(L"Na górze"), x + 265, y, 255, 42, A_POS, 1, g_s.top != 0); y += 54;
         lab(T(L"Kolor")); for (int i = 0; i < 5; i++) { double X = x + 4 + i * 54; bool hot = u.zone(X, y, 40, 40, A_COLOR, i); COLORREF c = ACC[i]; q.rr(X, y, 40, 40, 20, Color(GetRValue(c), GetGValue(c), GetBValue(c))); if (g_s.color == i) q.icon(I_CHECK, X + 8, y + 8, 24, i ? Color(255, 255, 255) : g_t.onAcc, false, 3); if (hot || g_s.color == i) q.ring(X - 3, y - 3, 46, 46, 23, g_t.ink, 2); u.focus(X - 2, y - 2, 44, 44, 22); } y += 54;
         lab(T(L"Na pasku")); struct { int b; const wchar_t* n; } sh[] = { { W_CAP, T(L"Kapsuła") }, { W_WEA, T(L"Pogoda") }, { W_HW, T(L"Sprzęt") }, { W_TRAY, T(L"Ikony") }, { W_DATE, T(L"Data") } }; for (int i = 0; i < 5; i++) u.btn(sh[i].n, x + i * 106, y, 96, 42, A_SHOW, sh[i].b, has(sh[i].b), 0, 13.5); y += 54;
+        lab(T(L"Postać na pasku")); const wchar_t* pn[] = { T(L"Bez postaci"), T(L"Wróżka"), L"Paker" }; for (int i = 0; i < 3; i++) { double X = x + i * 176.6; u.btn(pn[i], X, y, 166.6, 42, A_HERO, i, g_s.hero == i); if (i) heroPaint(q, X + 24, y + 40, 38, i, Pose()); } y += 54;
         u.btn(T(L"Uruchamiaj z Windows"), x, y, 255, 42, A_AUTO, 0, autostart(), autostart() ? I_CHECK : 0); u.btn(T(L"Wróć do paska Windows"), x + 265, y, 255, 42, A_EXIT, 0, false); y += 52; q.text(T(L"Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows."), x + 2, y, w, 20, q.fit(T(L"Prawy przycisk na pasku otwiera menu. Po zamknięciu programu od razu wraca pasek Windows."), w - 4, 13, false), g_t.dim); y += 32;
     } else {
         lab(T(L"Tryb")); const wchar_t* th[] = { T(L"System"), T(L"Jasny"), T(L"Ciemny") }; const char* ti[] = { I_HALF, I_SUN, I_MOON }; for (int i = 0; i < 3; i++) u.btn(th[i], x + i * 176.6, y, 166.6, 42, A_THEME, i, g_s.theme == i, ti[i]); y += 54; lab(T(L"Język"));
@@ -301,7 +349,7 @@ static void act(const Zone& z) {
     case A_DARK: { bool d = !sysDark(); regSet(PERS, L"AppsUseLightTheme", !d); regSet(PERS, L"SystemUsesLightTheme", !d); SendNotifyMessageW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)L"ImmersiveColorSet"); setTheme(); menuTheme(); barDraw(); break; }
     case A_MUTE: g_volFlip++; SetEvent(g_sysEv); break; case A_LOCK: panelClose(); LockWorkStation(); break; case A_SETTINGS: panelClose(); openSettings(); return; case A_TASKMGR: cmd(L"taskmgr.exe"); break;
     case A_TAB: g_tab = z.arg; break; case A_STYLE: g_s.style = z.arg; saveCfg(); restyle(); return; case A_POS: g_s.top = z.arg; saveCfg(); restyle(); return; case A_COLOR: g_s.color = z.arg; saveCfg(); setTheme(); barDraw(); break; case A_SHOW: g_s.show ^= z.arg; saveCfg(); barDraw(); if (z.arg == W_WEA && has(W_WEA) && !g_s.city.empty()) loadWeather(false); break;
-    case A_AUTO: setAutostart(!autostart()); break; case A_EXIT: panelClose(); DestroyWindow(g_main); return; case A_THEME: g_s.theme = z.arg; saveCfg(); setTheme(); menuTheme(); barDraw(); break; case A_LANG: g_s.lang = z.arg; g_lang = z.arg ? z.arg - 1 : sysLang(); saveCfg(); SetWindowTextW(g_pan.h, APPNAME); SetWindowTextW(g_bar.h, APPNAME); barDraw(); break;
+    case A_HERO: g_s.hero = z.arg; saveCfg(); barDraw(); if (z.arg) heroPlay(2); break; case A_AUTO: setAutostart(!autostart()); break; case A_EXIT: panelClose(); DestroyWindow(g_main); return; case A_THEME: g_s.theme = z.arg; saveCfg(); setTheme(); menuTheme(); barDraw(); break; case A_LANG: g_s.lang = z.arg; g_lang = z.arg ? z.arg - 1 : sysLang(); saveCfg(); SetWindowTextW(g_pan.h, APPNAME); SetWindowTextW(g_bar.h, APPNAME); barDraw(); break;
     case A_AD: if (!g_ad.ad.id.empty()) run(L"https://pakersoft.com/?app=" + u16(g_ad.ad.id)); break; case A_SITE: run(L"https://pakersoft.com/?app=taskbar"); break; case A_MAIL: run(ws(L"https://pakersoft.com/feedback/index.html#app=taskbar&version=" VER L"&platform=Windows&lang=") + (g_lang == L_PL ? L"pl" : L"en")); break;
     } panelDraw();
 }
@@ -376,12 +424,12 @@ static LRESULT CALLBACK barProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (g_dragI >= 0) { g_dragI = -1; g_dragX = -1; g_down = -1; ReleaseCapture(); saveCfg(); barDraw(); return 0; } int n = itemAt(x); bool ok = n >= 0 && n == g_down; g_down = -1; if (!ok) return 0;
         It i = g_it[n]; int cx = (int)(g_mon.left + (i.x + i.w / 2) * g_k);
         switch (i.t) {
-        case B_START: panelClose(); sendKeys({ VK_LWIN }); break; case B_TASK: panelClose(); clickTask(i.i, cx, GetKeyState(VK_SHIFT) < 0); break; case B_MORE: moreMenu(cx); break; case B_CAP: case B_WEA: panelOpen(P_DAY, cx); break; case B_CLOCK: panelOpen(P_DAY, cx); break;
+        case B_HERO: panelClose(); heroPlay(2 + (GetTickCount64() / 16) % 2); break; case B_START: panelClose(); sendKeys({ VK_LWIN }); break; case B_TASK: panelClose(); clickTask(i.i, cx, GetKeyState(VK_SHIFT) < 0); break; case B_MORE: moreMenu(cx); break; case B_CAP: case B_WEA: panelOpen(P_DAY, cx); break; case B_CLOCK: panelOpen(P_DAY, cx); break;
         case B_PLAY: g_mediaCmd = 1; SetEvent(g_sysEv); break; case B_NEXT: g_mediaCmd = 2; SetEvent(g_sysEv); break; case B_TRAYMORE: panelOpen(P_TRAY, cx); break; case B_HW: panelOpen(P_HW, cx); break; case B_QUICK: panelOpen(P_QUICK, cx); break;
         case B_TRAY: if (i.i < (int)g_tray.size()) { panelClose(); POINT p; GetCursorPos(&p); trayClick(TIcon(g_tray[i.i]), WM_LBUTTONDOWN, WM_LBUTTONUP, p); } break;
         } return 0; }
     case WM_MBUTTONUP: { int n = itemAt(x); if (n >= 0 && g_it[n].t == B_TASK) clickTask(g_it[n].i, 0, true); return 0; }
-    case WM_RBUTTONUP: { int n = itemAt(x); POINT p; GetCursorPos(&p); if (n >= 0 && g_it[n].t == B_TASK) taskMenu(g_it[n].i, (int)(g_mon.left + (g_it[n].x + g_it[n].w / 2) * g_k), true); else if (n >= 0 && g_it[n].t == B_TRAY && g_it[n].i < (int)g_tray.size()) { panelClose(); trayClick(TIcon(g_tray[g_it[n].i]), WM_RBUTTONDOWN, WM_RBUTTONUP, p); } else if (n >= 0 && g_it[n].t == B_START) { panelClose(); sendKeys({ VK_LWIN, 'X' }); } else barMenu(p.x); return 0; }
+    case WM_RBUTTONUP: { int n = itemAt(x); POINT p; GetCursorPos(&p); if (n >= 0 && g_it[n].t == B_TASK) taskMenu(g_it[n].i, (int)(g_mon.left + (g_it[n].x + g_it[n].w / 2) * g_k), true); else if (n >= 0 && g_it[n].t == B_TRAY && g_it[n].i < (int)g_tray.size()) { panelClose(); trayClick(TIcon(g_tray[g_it[n].i]), WM_RBUTTONDOWN, WM_RBUTTONUP, p); } else if (n >= 0 && g_it[n].t == B_HERO) { HMENU k = CreatePopupMenu(); const wchar_t* s[] = { T(L"Bez postaci"), T(L"Wróżka"), L"Paker" }; for (int j : { 1, 2, 0 }) { if (!j) AppendMenuW(k, MF_SEPARATOR, 0, 0); AppendMenuW(k, g_s.hero == j ? MF_CHECKED : 0, 10 + j, s[j]); } int c = popup(k, p.x); if (c >= 10) act({ 0, 0, 0, 0, A_HERO, c - 10 }); } else if (n >= 0 && g_it[n].t == B_START) { panelClose(); sendKeys({ VK_LWIN, 'X' }); } else barMenu(p.x); return 0; }
     case WM_MOUSEWHEEL: { wheel += GET_WHEEL_DELTA_WPARAM(w); int n = wheel / WHEEL_DELTA; wheel -= n * WHEEL_DELTA; if (n) { g_volAdd += n * 2; SetEvent(g_sysEv); } return 0; }
     case WM_DPICHANGED: SetTimer(g_main, 3, 300, 0); return 0;
     } return DefWindowProcW(h, m, w, l);
@@ -390,15 +438,15 @@ static LRESULT CALLBACK barProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 // ==================== okno glowne (ukryte) ====================
 static UINT g_shellMsg; static HWINEVENTHOOK g_ev[2];
 static void CALLBACK onWin(HWINEVENTHOOK, DWORD e, HWND h, LONG o, LONG c, DWORD, DWORD) { if (o != OBJID_WINDOW || c || !h) return; if (e != EVENT_SYSTEM_FOREGROUND && (GetWindowLongPtrW(h, GWL_STYLE) & WS_CHILD)) return; if (e == EVENT_SYSTEM_FOREGROUND) { g_lastFg = h == g_pan.h ? g_lastFg : h; for (auto& t : g_tasks) for (HWND q : t.w) if (q == h) t.flash = false; SetTimer(g_main, 4, 30, 0); } else SetTimer(g_main, 2, 90, 0); }
-static void fullCheck() { bool f = fullScreen(); if (f != g_full) { g_full = f; if (f) { tipHide(); panelClose(); } ShowWindow(g_bar.h, f ? SW_HIDE : SW_SHOWNA); } }
+static void fullCheck() { bool f = fullScreen(); if (f != g_full) { g_full = f; if (f) { tipHide(); panelClose(); } ShowWindow(g_bar.h, f ? SW_HIDE : SW_SHOWNA); heroDraw(); } }
 static void takeOver() { hideTaskbar(); SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
 static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == g_tbCreated && m) { HWND t = realTray(); if (t && t != g_real) { takeOver(); } SetTimer(h, 3, 1500, 0); return 0; } // Eksplorator uruchomil sie ponownie
     if (m == g_shellMsg && m && (w & 0x7fff) == 6 /* HSHELL_REDRAW lub FLASH */) { if (w & 0x8000) for (auto& t : g_tasks) for (HWND q : t.w) if (q == (HWND)l && q != GetForegroundWindow() && !t.flash) { t.flash = true; barDraw(); } return 0; }
     switch (m) {
     case WM_TIMER:
-        if (w == 1) { static int n = 0; n++; fullCheck(); if (g_real && IsWindow(g_real)) { if (IsWindowVisible(g_real)) ShowWindowAsync(g_real, SW_HIDE); } else if (realTray()) { takeOver(); SetTimer(h, 3, 1500, 0); } if (FindWindowW(L"Shell_TrayWnd", 0) != g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); if (n % 3 == 0) { trayPrune(); if (g_trayDirty) { g_trayDirty = false; barDraw(); } if (!g_full) workCheck(); if (rescan()) barDraw(); } if (n % 1800 == 0 && has(W_WEA)) loadWeather(false); static ws clock; ws c = timeText(); if (c != clock) { clock = c; if (g_panel == P_DAY && !g_city) panelDraw(); } barMaybe(); }
-        else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
+        if (w == 1) { static int n = 0; n++; fullCheck(); if (g_real && IsWindow(g_real)) { if (IsWindowVisible(g_real)) ShowWindowAsync(g_real, SW_HIDE); } else if (realTray()) { takeOver(); SetTimer(h, 3, 1500, 0); } if (FindWindowW(L"Shell_TrayWnd", 0) != g_host) SetWindowPos(g_host, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); if (n % 3 == 0) { trayPrune(); if (g_trayDirty) { g_trayDirty = false; barDraw(); } if (!g_full) workCheck(); if (rescan()) barDraw(); } if (n % 1800 == 0 && has(W_WEA)) loadWeather(false); static ws clock; ws c = timeText(); if (c != clock) { clock = c; if (g_panel == P_DAY && !g_city) panelDraw(); } barMaybe(); heroTick(); }
+        else if (w == 5) heroDraw(); else if (w == 2) { KillTimer(h, 2); if (rescan()) barDraw(); } else if (w == 3) { KillTimer(h, 3); place(); } else if (w == 4) { KillTimer(h, 4); fullCheck(); rescan(); barDraw(); } return 0;
     case WM_ICONOK: { auto* r = (IconRes*)l; g_icons[r->key] = r->bmp; delete r; barDraw(); return 0; }
     case WM_SYS: { if (w == 1) { if (g_trayDirty) { g_trayDirty = false; barDraw(); if (g_panel == P_TRAY) panelDraw(); } return 0; } static int v = -2, mu = -1; if (v != -2 && (v != g_vol || mu != g_mut) && g_vol >= 0) { g_volUntil = GetTickCount64() + 1600; SetTimer(g_bar.h, 6, 1650, 0); } v = g_vol; mu = g_mut; barMaybe(); if (g_panel == P_QUICK || g_panel == P_HW || (g_panel == P_DAY && !g_city)) if (g_zdrag < 0) panelDraw(); return 0; }
     case WM_AD: { auto* a = (AdRes*)l; g_adBusy = false; if (!a->ad.id.empty()) { delete g_ad.pic; g_ad = *a; } else delete a->pic; delete a; if (g_panel == P_SET) panelDraw(); return 0; }
@@ -410,7 +458,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_SETTINGCHANGE: if (l && !lstrcmpW((LPCWSTR)l, L"ImmersiveColorSet")) { setTheme(); menuTheme(); barDraw(); panelDraw(); } return 0;
     case WM_QUERYENDSESSION: return TRUE; case WM_ENDSESSION: if (w) { saveCfg(); restoreTaskbar(); } return 0;
     case WM_DESTROY: {
-        KillTimer(h, 1); if (g_showHook) UnhookWinEvent(g_showHook); g_showHook = 0; APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; direct(ABM_REMOVE, a); ShowWindow(g_bar.h, SW_HIDE); restoreTaskbar(); if (g_host) DestroyWindow(g_host); saveCfg(); PostQuitMessage(0); return 0; }
+        KillTimer(h, 1); if (g_showHook) UnhookWinEvent(g_showHook); g_showHook = 0; APPBARDATA a = { sizeof a }; a.hWnd = g_bar.h; direct(ABM_REMOVE, a); ShowWindow(g_bar.h, SW_HIDE); KillTimer(h, 5); ShowWindow(g_her.h, SW_HIDE); restoreTaskbar(); if (g_host) DestroyWindow(g_host); saveCfg(); PostQuitMessage(0); return 0; }
     } return DefWindowProcW(h, m, w, l);
 }
 #include "test.h"
@@ -426,9 +474,10 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, LPWSTR, int) {
     if (cmd == 2) { HWND o = FindWindowW(L"PakerTaskbarMain", 0); if (o) { PostMessageW(o, WM_REMOTE, 2, 0); for (int i = 0; i < 80 && IsWindow(o); i++) Sleep(100); Sleep(700); } return 0; }
     HANDLE mx = CreateMutexW(0, TRUE, L"Local\\PakerTaskbar"); if (GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND o = FindWindowW(L"PakerTaskbarMain", 0)) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_REMOTE, cmd ? cmd : 1, 0); return 0; } DWORD r = WaitForSingleObject(mx, 8000); if (r != WAIT_OBJECT_0 && r != WAIT_ABANDONED) return 0; }
     loadCfg(); if (force) g_s.lang = force; g_lang = g_s.lang ? g_s.lang - 1 : sysLang(); bool first = g_s.first; if (!g_s.autoSet) { setAutostart(true); g_s.autoSet = 1; } else if (autostart()) setAutostart(true); if (!g_s.pinned) importPins(); setTheme(); menuTheme();
-    WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); auto reg = [&](WNDPROC p, const wchar_t* n) { c.lpfnWndProc = p; c.lpszClassName = n; RegisterClassExW(&c); }; reg(mainProc, L"PakerTaskbarMain"); reg(barProc, L"PakerTaskbarBar"); reg(panProc, L"PakerTaskbarPanel"); reg(DefWindowProcW, L"PakerTaskbarTip"); reg(hostProc, L"Shell_TrayWnd");
+    WNDCLASSEXW c = { sizeof c }; c.hInstance = hi; c.hCursor = LoadCursor(0, IDC_ARROW); c.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); auto reg = [&](WNDPROC p, const wchar_t* n) { c.lpfnWndProc = p; c.lpszClassName = n; RegisterClassExW(&c); }; reg(mainProc, L"PakerTaskbarMain"); reg(barProc, L"PakerTaskbarBar"); reg(panProc, L"PakerTaskbarPanel"); reg(DefWindowProcW, L"PakerTaskbarTip"); reg(DefWindowProcW, L"PakerTaskbarHero"); reg(hostProc, L"Shell_TrayWnd");
     g_tbCreated = RegisterWindowMessageW(L"TaskbarCreated"); g_shellMsg = RegisterWindowMessageW(L"SHELLHOOK"); g_sysEv = CreateEventW(0, 0, 0, 0); const DWORD EX = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED;
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"PakerTaskbarMain", APPNAME, WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); g_bar.h = CreateWindowExW(EX | WS_EX_NOACTIVATE, L"PakerTaskbarBar", APPNAME, WS_POPUP, 0, 0, 10, 10, 0, 0, hi, 0); g_pan.h = CreateWindowExW(EX, L"PakerTaskbarPanel", APPNAME, WS_POPUP, 0, 0, 10, 10, g_bar.h, 0, hi, 0); g_tip.h = CreateWindowExW(EX | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, L"PakerTaskbarTip", L"", WS_POPUP, 0, 0, 10, 10, g_bar.h, 0, hi, 0);
+    g_her.h = CreateWindowExW(EX | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, L"PakerTaskbarHero", L"", WS_POPUP, 0, 0, 10, 10, g_bar.h, 0, hi, 0);
     std::thread(iconWorker).detach(); std::thread(sysWorker).detach(); rescan(); startGuard(); regDw(MYKEY, L"Active", 0); hideTaskbar(); place(); ShowWindow(g_bar.h, SW_SHOWNA);
     g_host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"Shell_TrayWnd", L"", WS_POPUP, 0, 0, 0, 0, 0, 0, hi, 0); hostPlace(); ChangeWindowMessageFilterEx(g_host, WM_COPYDATA, MSGFLT_ALLOW, 0); SendNotifyMessageW(HWND_BROADCAST, g_tbCreated, 0, 0); // programy zglosza swoje ikony jeszcze raz
     RegisterShellHookWindow(g_main); g_ev[0] = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, onWin, 0, 0, WINEVENT_OUTOFCONTEXT); g_ev[1] = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, 0, onWin, 0, 0, WINEVENT_OUTOFCONTEXT); static HWINEVENTHOOK ck = SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, 0, onWin, 0, 0, WINEVENT_OUTOFCONTEXT); (void)ck;
