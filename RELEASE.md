@@ -1,3 +1,12 @@
+## 0.6.0 (wersja testowa)
+
+- podgląd okien pod Alt+Tab: przytrzymaj Alt i naciskaj Tab, a zobaczysz otwarte okna z żywym podglądem, od ostatnio używanych
+- okno wybierzesz klawiszem Tab, strzałkami albo myszą; krzyżyk lub klawisz Delete je zamyka, a Esc anuluje
+- krótkie Alt+Tab od razu wraca do poprzedniego okna
+- wygląd zgodny z motywem i kolorem paska; w ustawieniach (zakładka „Ustawienia”) można wrócić do Alt+Tab z Windows
+
+Window previews on Alt+Tab: live pictures of your open windows, most recent first. Choose with Tab, the arrow keys or the mouse, close a window with the cross or Delete, cancel with Esc. You can switch it off in the settings.
+
 ## 0.5.0 (wersja testowa)
 
 - instrukcja „Jak to działa”: krótkie animacje krok po kroku w 14 językach, do obejrzenia albo przeczytania

@@ -78,6 +78,7 @@ Something not working or missing? **[Write or record a voice message](https://pa
 - day panel: clock, music, weather, calendar, a note, a timer and hardware status; a running timer also shows on the bar
 - quick settings: volume, brightness, dark mode, network, Bluetooth, screenshot, lock
 - hardware status: processor, memory, disk and its health, battery and its condition
+- window previews on Alt+Tab: live pictures of recent windows, chosen with keys or the mouse, closed with the cross or Delete
 - pinned programs you can reorder with the mouse, window list, icons of background programs
 - works together with [Start Menu by Paker](https://github.com/jkusa87-art/Start-Menu-by-Paker)
 
@@ -85,6 +86,7 @@ Something not working or missing? **[Write or record a voice message](https://pa
 
 - It runs separately and does not change system files or `explorer.exe`. When you close it, the Windows taskbar returns. A second small process makes sure of that even after a crash.
 - The bar appears on the main screen; other screens keep the Windows taskbar.
+- Window previews on Alt+Tab can be switched off in the settings. In full-screen games and videos, and when a program run as administrator is in front, the regular Windows Alt+Tab works. Minimized windows are shown as a large icon.
 - Icons of programs run as administrator may not respond to clicks.
 - There is no processor temperature, because Windows does not provide it without a driver. Disk temperature and wear are shown for NVMe drives.
 

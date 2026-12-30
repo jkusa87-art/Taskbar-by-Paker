@@ -78,6 +78,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 - panel dnia: zegar, muzyka, pogoda, kalendarz, notatka, minutnik i stan sprzętu; działający minutnik widać też na pasku
 - szybkie ustawienia: głośność, jasność, tryb ciemny, sieć, Bluetooth, zrzut ekranu, blokada
 - stan sprzętu: procesor, pamięć, dysk i jego zdrowie, bateria i jej kondycja
+- podgląd okien pod Alt+Tab: ostatnio używane okna z żywym podglądem, wybór klawiszami albo myszą, zamykanie krzyżykiem lub klawiszem Delete
 - przypinanie programów, kolejność zmieniana myszą, lista okien, ikony programów działających w tle
 - razem z [Menu Start by Paker](https://github.com/jkusa87-art/Start-Menu-by-Paker): przycisk Start otwiera wtedy nasze menu
 
@@ -85,6 +86,7 @@ Coś nie działa albo czegoś brakuje? **[Napisz albo nagraj wiadomość głosow
 
 - Program działa osobno: nie zmienia plików systemu ani `explorer.exe`. Po zamknięciu wraca pasek Windows. Pilnuje tego drugi mały proces, więc pasek wraca także po awarii.
 - Pasek jest na głównym ekranie, a na pozostałych zostaje pasek Windows.
+- Podgląd okien pod Alt+Tab wyłączysz w ustawieniach. W grach i filmach na pełnym ekranie oraz wtedy, gdy na wierzchu jest program uruchomiony jako administrator, działa zwykłe Alt+Tab z Windows. Zwinięte okna są pokazane dużą ikoną.
 - Ikony programów uruchomionych jako administrator mogą nie reagować na kliknięcie.
 - Temperatury procesora nie ma, bo Windows nie podaje jej bez sterownika. Temperatura i zużycie dysku są widoczne przy dyskach NVMe.
 
