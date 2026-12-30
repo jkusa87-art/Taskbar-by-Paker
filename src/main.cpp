@@ -370,7 +370,7 @@ static void snapBack(RECT r) { // szklo: obraz spod panelu pobrany raz przed otw
     } DeleteDC(dc); ReleaseDC(0, sc); g_backAt = r;
 }
 // Rozmiar: za rog dalszy od paska; przeciwny rog stoi w miejscu, a zawartosc skaluje sie razem z okienkiem
-static int gripAt(double x, double y) { if (g_panel == P_TRAY || !g_panel) return 0; const double z = 20; if (g_s.top ? y < g_ph - z : y > z) return 0; return x < z ? 1 : x > panelW() - z ? 2 : 0; }
+static int gripAt(double x, double y) { if (g_panel == P_TRAY || !g_panel) return 0; const double z = 26; if (g_s.top ? y < g_ph - z : y > z) return 0; return x < z ? 1 : x > panelW() - z ? 2 : 0; }
 static void gripMarks(G& q, double W, double H) { Pen p(argb(150, g_t.dim.GetR(), g_t.dim.GetG(), g_t.dim.GetB()), 2); p.SetStartCap(LineCapRound); p.SetEndCap(LineCapRound); const REAL d = 34, i = 6; REAL y = (REAL)(g_s.top ? H - i - d : i); q.g.DrawArc(&p, i, y, d, d, g_s.top ? 115.f : 205.f, 40); q.g.DrawArc(&p, (REAL)(W - i - d), y, d, d, g_s.top ? 25.f : 295.f, 40); }
 static int panScale(double v) { return (int)(max((double)PANMIN, min((double)PANMAX, min(v, g_pfit / g_k * 1000))) + .5); }
 static void panelDraw(bool fresh = false) {
