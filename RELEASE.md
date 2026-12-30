@@ -3,9 +3,10 @@
 - motywy: Klasyczny, Wróżka, Paker, Ocean, Las i Zachód słońca, do wyboru jednym kliknięciem w ustawieniach
 - każdy motyw ma własne tło, wzór i kolor, w wersji jasnej i ciemnej; obejmuje pasek i wszystkie okienka
 - motyw Wróżki i motyw Pakera stawiają na pasku swoją postać, a po zmianie motywu wraca poprzedni wybór
+- „Pokaż pulpit” na prawym końcu paska: kliknięcie chowa wszystkie okna, a drugie je przywraca
 - w każdym motywie nadal można wybrać inny kolor, styl i położenie paska
 
-Six themes: Classic, Fairy, Paker, Ocean, Forest and Sunset, each with a light and a dark version. The Fairy and Paker themes bring their character to the bar.
+Six themes: Classic, Fairy, Paker, Ocean, Forest and Sunset, each with a light and a dark version. The Fairy and Paker themes bring their character to the bar. A Show desktop button at the right end of the bar hides all windows and brings them back.
 
 ## 0.2.0 (wersja testowa)
 

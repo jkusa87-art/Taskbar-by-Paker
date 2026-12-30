@@ -22,7 +22,7 @@ static void menuTheme() { // menu systemowe w kolorze programu
 }
 
 // ==================== pasek ====================
-enum { B_NONE, B_START, B_TASK, B_MORE, B_CAP, B_PLAY, B_NEXT, B_TRAY, B_TRAYMORE, B_WEA, B_HW, B_QUICK, B_CLOCK, B_HERO };
+enum { B_NONE, B_START, B_TASK, B_MORE, B_CAP, B_PLAY, B_NEXT, B_TRAY, B_TRAYMORE, B_WEA, B_HW, B_QUICK, B_CLOCK, B_HERO, B_DESK };
 struct It { int t, i; double x, w; };
 static std::vector<It> g_it; static std::vector<std::pair<double, double>> g_grp; static int g_hot = -1, g_down = -1; static ULONGLONG g_volUntil; static size_t g_shown; static HWND g_lastFg;
 enum { P_NONE, P_DAY, P_QUICK, P_HW, P_TRAY, P_SET }; static int g_panel;
@@ -40,9 +40,9 @@ static void barLayout(G& q, double W) {
     if (has(W_WEA) && g_wea.st == 1) add(B_WEA, 0, 20 + 20 + 6 + q.tw(deg(g_wea.now), 14, true));
     if (has(W_HW)) add(B_HW, 0, ram > 1100 ? 20 + 24 + 7 + q.tw(L"100%", 14, true) : 44);
     SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); bool bat = !(p.BatteryFlag & 128) && p.BatteryLifePercent <= 100; add(B_QUICK, bat, 20 + 20 + 8 + 20 + (bat ? 8 + 26 : 0));
-    double cw = max(q.tw(timeText(), 14, true), has(W_DATE) ? q.tw(shortDate(), 12) : 0) + 22; add(B_CLOCK, 0, cw);
+    double cw = max(q.tw(timeText(), 14, true), has(W_DATE) ? q.tw(shortDate(), 12) : 0) + 22; add(B_CLOCK, 0, cw); add(B_DESK, 0, 14);
     double rw = 0; for (auto& x : r) rw += x.w + gap;
-    double x = W - m - pad - rw + gap; double rx = x - pad; for (auto& z : r) { z.x = x; x += z.w + gap; }
+    double x = W - m - pad - rw + gap; double rx = x - pad; for (auto& z : r) { z.x = x; x += z.w + gap; } r.back().w = W - r.back().x; // pokaz pulpit siega do krawedzi ekranu, zeby latwo bylo trafic w rog
     double lx = m + pad; std::vector<It> l; l.push_back({ B_START, 0, lx, cell }); lx += cell + gap; size_t n = g_tasks.size(), room = (size_t)max(1., (rx - 10 - pad - lx) / (cell + gap)); g_shown = min(n, room); if (g_shown < n) g_shown = max<size_t>(1, room - 1) ;
     for (size_t i = 0; i < g_shown; i++) { l.push_back({ B_TASK, (int)i, lx, cell }); lx += cell + gap; }
     if (g_shown < n) { l.push_back({ B_MORE, 0, lx, cell }); lx += cell + gap; }
@@ -116,6 +116,7 @@ static void barPaint(G& q, double W, double H) {
     for (size_t n = 0; n < g_it.size(); n++) {
         auto& i = g_it[n]; double x = i.x, w = i.w, by = gy + (isl ? 4 : 3), bh = gh - (isl ? 8 : 6); bool hot = (int)n == g_hot, open = (i.t == B_CAP && g_panel == P_DAY) || (i.t == B_HW && g_panel == P_HW) || (i.t == B_QUICK && g_panel == P_QUICK) || (i.t == B_TRAYMORE && g_panel == P_TRAY);
         if (i.t == B_TASK && g_dragI == i.i && g_dragX >= 0) x = g_dragX - w / 2;
+        if (i.t == B_DESK) w = 14;
         if (hot || open) q.rr(x, by, w, bh, isl ? 13 : 10, hov);
         switch (i.t) {
         case B_START: { double s = 9.2, a = x + w / 2 - s - 1, b = cy - s - 1; for (int k = 0; k < 4; k++) q.rr(a + (k & 1) * (s + 2), b + (k >> 1) * (s + 2), s, s, 2.6, k == 3 ? ink : acc); break; }
@@ -137,6 +138,7 @@ static void barPaint(G& q, double W, double H) {
         case B_WEA: q.icon(weaIcon(g_wea.code, g_wea.day), x + 9, cy - 10, 20, ink); text(deg(g_wea.now), x + 35, by, w - 35, bh, 14, ink, true, 0); break;
         case B_HW: ringDraw(q, x + 11, cy - 10, 20, max((int)g_cpu, (int)g_ram), acc, air ? argb(70, 255, 255, 255) : g_t.hov); if (w > 50) text(std::to_wstring(max((int)g_cpu, (int)g_ram)) + L"%", x + 39, by, w - 40, bh, 14, ink, true, 0); break;
         case B_QUICK: { q.icon(netIcon(), x + 10, cy - 10, 20, ink); q.icon(volIcon(), x + 38, cy - 10, 20, ink); if (i.i) { SYSTEM_POWER_STATUS p = {}; GetSystemPowerStatus(&p); batIcon(q, x + 66, cy - 6, ink, p.BatteryLifePercent, p.ACLineStatus == 1); } break; }
+        case B_DESK: q.rr(x + w / 2 - 1, cy - (hot ? 13 : 9), 2, hot ? 26 : 18, 1, hot ? ink : argb(150, dim.GetR(), dim.GetG(), dim.GetB())); break;
         case B_CLOCK: if (has(W_DATE)) { text(timeText(), x, cy - 18, w - 11, 19, 14, ink, true, 2); text(shortDate(), x, cy, w - 11, 17, 12, dim, false, 2); } else text(timeText(), x, by, w, bh, 15, ink, true, 1); break;
         }
     }
@@ -208,7 +210,7 @@ static ws tipText(const It& i) {
     switch (i.t) {
     case B_START: return T(L"Start"); case B_TASK: { auto& t = g_tasks[i.i]; return t.w.size() == 1 ? titleOf(t.w[0]) : t.w.empty() ? t.name : t.name + L" (" + std::to_wstring(t.w.size()) + L")"; }
     case B_TRAY: return g_tray[i.i].tip; case B_TRAYMORE: return T(L"Ikony programów"); case B_CAP: { Media m = media(); return m.on ? m.title + (m.artist.empty() ? L"" : L" · " + m.artist) : dayText(); } case B_PLAY: return media().play ? T(L"Wstrzymaj") : T(L"Odtwórz"); case B_NEXT: return T(L"Następny");
-    case B_WEA: return g_wea.city + L", " + weaName(g_wea.code); case B_HW: return ws(T(L"Procesor")) + L" " + std::to_wstring(g_cpu) + L"%, " + T(L"pamięć") + L" " + std::to_wstring(g_ram) + L"%"; case B_QUICK: return T(L"Szybkie ustawienia"); case B_CLOCK: return dayText(); case B_HERO: return g_s.hero == 1 ? T(L"Wróżka") : L"Paker";
+    case B_WEA: return g_wea.city + L", " + weaName(g_wea.code); case B_HW: return ws(T(L"Procesor")) + L" " + std::to_wstring(g_cpu) + L"%, " + T(L"pamięć") + L" " + std::to_wstring(g_ram) + L"%"; case B_QUICK: return T(L"Szybkie ustawienia"); case B_CLOCK: return dayText(); case B_DESK: return T(L"Pokaż pulpit"); case B_HERO: return g_s.hero == 1 ? T(L"Wróżka") : L"Paker";
     } return L"";
 }
 static void tipShow() {
@@ -452,7 +454,7 @@ static LRESULT CALLBACK barProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (g_dragI >= 0) { g_dragI = -1; g_dragX = -1; g_down = -1; ReleaseCapture(); saveCfg(); barDraw(); return 0; } int n = itemAt(x); bool ok = n >= 0 && n == g_down; g_down = -1; if (!ok) return 0;
         It i = g_it[n]; int cx = (int)(g_mon.left + (i.x + i.w / 2) * g_k);
         switch (i.t) {
-        case B_HERO: panelClose(); heroPlay(2 + (GetTickCount64() / 16) % 2); break; case B_START: panelClose(); sendKeys({ VK_LWIN }); break; case B_TASK: panelClose(); clickTask(i.i, cx, GetKeyState(VK_SHIFT) < 0); break; case B_MORE: moreMenu(cx); break; case B_CAP: case B_WEA: panelOpen(P_DAY, cx); break; case B_CLOCK: panelOpen(P_DAY, cx); break;
+        case B_HERO: panelClose(); heroPlay(2 + (GetTickCount64() / 16) % 2); break; case B_START: panelClose(); sendKeys({ VK_LWIN }); break; case B_DESK: tipHide(); panelClose(); sendKeys({ VK_LWIN, 'D' }); break; case B_TASK: panelClose(); clickTask(i.i, cx, GetKeyState(VK_SHIFT) < 0); break; case B_MORE: moreMenu(cx); break; case B_CAP: case B_WEA: panelOpen(P_DAY, cx); break; case B_CLOCK: panelOpen(P_DAY, cx); break;
         case B_PLAY: g_mediaCmd = 1; SetEvent(g_sysEv); break; case B_NEXT: g_mediaCmd = 2; SetEvent(g_sysEv); break; case B_TRAYMORE: panelOpen(P_TRAY, cx); break; case B_HW: panelOpen(P_HW, cx); break; case B_QUICK: panelOpen(P_QUICK, cx); break;
         case B_TRAY: if (i.i < (int)g_tray.size()) { panelClose(); POINT p; GetCursorPos(&p); trayClick(TIcon(g_tray[i.i]), WM_LBUTTONDOWN, WM_LBUTTONUP, p); } break;
         } return 0; }
