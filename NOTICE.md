@@ -1,6 +1,6 @@
 # Składniki / Components
 
-Pasek Zadań by Paker © 2026 PakerSoft (pakersoft.com), GPL v3. Kod napisany od zera. Pomysł na pasek z wyspami i kapsułą podsunął m.in. otwarty projekt [Solis](https://github.com/canraenn9/solis); jego kodu ani grafik tu nie ma.
+Pasek Zadań by Paker © 2026 PakerSoft (pakersoft.com), GPL v3. Kod napisany od zera.
 
 - Pogoda: [Open-Meteo.com](https://open-meteo.com/), dane na licencji CC BY 4.0
 - Biblioteki uruchomieniowe GCC (libgcc, libstdc++) – GPL v3 z wyjątkiem GCC Runtime Library Exception 3.1
